@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบแดชบอร์ด IMC-2569 บริการแพทย์แผนไทยและการแพทย์ทางเลือก</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Prompt & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Apache ECharts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+  <!-- SheetJS (XLSX) for Excel / CSV Import & Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            prompt: ["Prompt", "Noto Sans Thai", "sans-serif"],
+            noto: ["Noto Sans Thai", "Prompt", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: "Prompt", "Noto Sans Thai", sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    .font-noto {
+      font-family: "Noto Sans Thai", "Prompt", sans-serif;
+    }
+
+    .glass-card {
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.72));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 30px -12px rgba(2, 6, 23, 0.75);
+    }
+
+    .soft-surface {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2563eb;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b82f6;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER BAR                                                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 shadow-lg">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Title & Live Status -->
+      <div class="flex items-start sm:items-center gap-3">
+<div class="flex items-center gap-2 shrink-0">
+  <img src="https://drive.google.com/thumbnail?id=1a7laIXPll5aNnCWekX5NJ2ChGDx4ME1Q&sz=w1000" alt="โลโก้หน่วยงานที่ 1"
+       class="h-12 w-auto object-contain bg-white rounded-lg p-1"
+       referrerpolicy="no-referrer" onerror="this.style.display='none'" />
+  <img src="https://drive.google.com/thumbnail?id=1-R4m6WHNMKHa8Ua6jJud6HY7Go52IBKT&sz=w1000" alt="โลโก้หน่วยงานที่ 2"
+       class="h-12 w-auto object-contain bg-white rounded-lg p-1"
+       referrerpolicy="no-referrer" onerror="this.style.display='none'" />
+</div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-200 via-blue-100 to-amber-200">
+              หน่วยบริการที่ดูแลผู้ป่วยระยะกลาง (IMC) ด้วยการแพทย์แผนไทยฯ ปีงบประมาณ 2569
+            </h1>
+            <span id="data-mode-badge" class="text-[11px] font-noto px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              กำลังซิงก์...
+            </span>
+          </div>
+          <p id="sync-status-text" class="text-xs text-slate-400 font-noto mt-0.5">
+            <i class="fa-solid fa-circle-notch fa-spin text-sky-400 mr-1"></i>
+            กำลังดึงข้อมูลสดจาก Google Sheets (ชีต IMC-69 A1:R5556 และ พิกัด A1:C907) ปีงบประมาณ 2569...
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2 justify-start xl:justify-end">
+        <button
+          type="button"
+          onclick="fetchGoogleSheetData(true)"
+          class="bg-blue-700 hover:bg-blue-600 active:scale-[0.99] text-white text-xs font-medium px-3.5 py-2 rounded-xl border border-sky-400/30 shadow-md shadow-blue-950/60 transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <i id="refresh-icon" class="fa-solid fa-rotate text-amber-200"></i>
+          <span>รีเฟรชจาก Google Sheets</span>
+        </button>
+
+<!-- ปุ่มนำเข้าไฟล์: ซ่อนไว้ แสดงเฉพาะเมื่อเปิดลิงก์ที่ลงท้ายด้วย #admin -->
+        <label
+          id="admin-import"
+          class="hidden admin-only bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium px-3.5 py-2 rounded-xl border border-slate-600/70 transition flex items-center gap-1.5 cursor-pointer"
+          title="นำเข้าไฟล์ Excel (.xlsx / .xls) หรือ CSV (สำหรับผู้ดูแลระบบ)"
+        >
+          <i class="fa-solid fa-file-arrow-up text-sky-300"></i>
+          <span>นำเข้าไฟล์ Excel/CSV</span>
+          <input id="file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)" />
+        </label>
+
+<button
+          type="button"
+          onclick="exportFilteredToExcel()"
+          class="bg-slate-800/90 hover:bg-slate-700 text-amber-200 text-xs font-medium px-3.5 py-2 rounded-xl border border-amber-400/30 transition flex items-center gap-1.5 cursor-pointer"
+          title="ส่งออกข้อมูลที่กรองแล้วเป็นไฟล์ Excel (.xlsx)"
+        >
+          <i class="fa-solid fa-file-excel text-amber-300"></i>
+          <span>ส่งออก Excel</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="resetAllFilters()"
+          class="bg-slate-900 hover:bg-slate-800 text-sky-200 text-xs font-medium px-3.5 py-2 rounded-xl border border-sky-500/30 transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <i class="fa-solid fa-earth-asia text-sky-400"></i>
+          <span>ภาพรวมทั้งประเทศ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT                                                          -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-12 space-y-5">
+
+    <!-- Status / Error / Fallback Alert Banner -->
+    <div id="alert-box" class="hidden rounded-2xl px-4 py-3 text-xs font-noto border flex items-start justify-between gap-3">
+      <div id="alert-message" class="flex items-start gap-2.5 leading-relaxed"></div>
+      <button type="button" onclick="dismissAlert()" class="text-slate-400 hover:text-white shrink-0 cursor-pointer" aria-label="ปิดข้อความแจ้งเตือน">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Global Multi-Dimensional Filter Bar -->
+    <section class="glass-card rounded-2xl p-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <!-- เขตสุขภาพ -->
+        <div>
+          <label for="filter-region" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-layer-group text-sky-400 mr-1"></i> เขตสุขภาพ / เขตบริการ
+          </label>
+          <select id="filter-region" onchange="onFilterDropdownChange('region', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทุกเขตสุขภาพ (เขต 1–13)</option>
+          </select>
+        </div>
+
+        <!-- จังหวัด -->
+        <div>
+          <label for="filter-prov" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-map-pin text-sky-400 mr-1"></i> จังหวัด (77 จังหวัด)
+          </label>
+          <select id="filter-prov" onchange="onFilterDropdownChange('prov', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทั้งประเทศ (77 จังหวัด)</option>
+          </select>
+        </div>
+
+        <!-- อำเภอ/เขต -->
+        <div>
+          <label for="filter-amp" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-building-flag text-sky-400 mr-1"></i> อำเภอ / เขต
+          </label>
+          <select id="filter-amp" onchange="onFilterDropdownChange('amp', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทุกอำเภอ / เขต</option>
+          </select>
+        </div>
+
+        <!-- ประเภทหน่วยบริการสุขภาพ -->
+        <div>
+          <label for="filter-type" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-hospital text-sky-400 mr-1"></i> ประเภทหน่วยบริการสุขภาพ
+          </label>
+          <select id="filter-type" onchange="onFilterDropdownChange('type', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทุกประเภทหน่วยบริการ</option>
+          </select>
+        </div>
+
+        <!-- สังกัด -->
+        <div>
+          <label for="filter-aff" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-sitemap text-sky-400 mr-1"></i> สังกัด
+          </label>
+          <select id="filter-aff" onchange="onFilterDropdownChange('aff', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทุกสังกัด</option>
+          </select>
+        </div>
+
+        <!-- สถานะการจัดบริการ (อิงคอลัมน์ R "มีการจัดบริการ" โดยตรง) -->
+        <div>
+          <label for="filter-status" class="block text-[11px] text-slate-400 font-noto mb-1">
+            <i class="fa-solid fa-check-double text-sky-400 mr-1"></i> สถานะการจัดบริการ (คอลัมน์ R)
+          </label>
+          <select id="filter-status" onchange="onFilterDropdownChange('status', this.value)" class="w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer">
+            <option value="ALL">ทั้งหมด</option>
+            <option value="มีการจัดบริการ">มีการจัดบริการ</option>
+            <option value="ไม่มีการจัดบริการ">ไม่มีการจัดบริการ</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Drill-Down Breadcrumb & Summary Ribbon -->
+      <div class="mt-3.5 pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-xs font-noto">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+          <span class="text-slate-400">ขอบเขตปัจจุบัน:</span>
+          <div id="breadcrumb-trail" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div id="scope-meta" class="text-slate-300 tabular-nums">
+          กำลังคำนวณสถิติ...
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 4 KPI SUMMARY CARDS (PRIMARY: VISIT COUNTS target_v & result_v)      -->
+    <!-- ===================================================================== -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Coverage % (result_v / target_v) -->
+      <div class="glass-card rounded-2xl p-4 border-l-4 border-l-sky-400">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-noto text-slate-300">ร้อยละความครอบคลุมครั้งบริการ IMC แผนไทยฯ</p>
+            <p class="text-[11px] font-noto text-slate-400">(result_v ÷ target_v × 100)</p>
+          </div>
+          <span class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
+            <i class="fa-solid fa-percent"></i>
+          </span>
+        </div>
+        <h2 id="kpi-cov-pct" class="text-2xl sm:text-3xl font-bold text-sky-300 mt-2 tabular-nums">0.00%</h2>
+        <p id="kpi-cov-sub" class="text-xs font-noto text-slate-300 mt-1 tabular-nums">
+          result_v 0 / target_v 0 ครั้ง
+        </p>
+      </div>
+
+      <!-- KPI 2: result_v -->
+      <div class="glass-card rounded-2xl p-4 border-l-4 border-l-amber-400">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-noto text-slate-300">จำนวนครั้งของผู้ป่วย IMC ที่มารับบริการแผนไทยฯ</p>
+            <p class="text-[11px] font-noto text-amber-200/80">(result_v)</p>
+          </div>
+          <span class="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center text-amber-200 shrink-0">
+            <i class="fa-solid fa-spa"></i>
+          </span>
+        </div>
+        <h2 id="kpi-result-v" class="text-2xl sm:text-3xl font-bold text-amber-200 mt-2 tabular-nums">0 <span class="text-sm font-normal text-slate-400">ครั้ง</span></h2>
+        <p id="kpi-result-v-sub" class="text-xs font-noto text-slate-400 mt-1 tabular-nums">
+          ผู้ป่วยราย (result): 0 ราย
+        </p>
+      </div>
+
+      <!-- KPI 3: target_v -->
+      <div class="glass-card rounded-2xl p-4 border-l-4 border-l-blue-400">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-noto text-slate-300">จำนวนครั้งของผู้ป่วย IMC ที่มารับบริการ</p>
+            <p class="text-[11px] font-noto text-sky-200/80">(target_v)</p>
+          </div>
+          <span class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/25 flex items-center justify-center text-blue-300 shrink-0">
+            <i class="fa-solid fa-calendar-check"></i>
+          </span>
+        </div>
+        <h2 id="kpi-target-v" class="text-2xl sm:text-3xl font-bold text-blue-200 mt-2 tabular-nums">0 <span class="text-sm font-normal text-slate-400">ครั้ง</span></h2>
+        <p id="kpi-target-v-sub" class="text-xs font-noto text-slate-400 mt-1 tabular-nums">
+          ผู้ป่วยรายทั้งหมด (target): 0 ราย
+        </p>
+      </div>
+
+      <!-- KPI 4: Active Facilities (Column R) & Practitioner Headcount -->
+      <div class="glass-card rounded-2xl p-4 border-l-4 border-l-indigo-400">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-noto text-slate-300">หน่วยบริการที่มีการจัดบริการ (คอลัมน์ R)</p>
+            <p class="text-[11px] font-noto text-slate-400">และบุคลากร (แพทย์แผนไทย + ประยุกต์)</p>
+          </div>
+          <span class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
+            <i class="fa-solid fa-user-doctor"></i>
+          </span>
+        </div>
+        <h2 id="kpi-active-fac" class="text-2xl sm:text-3xl font-bold text-indigo-200 mt-2 tabular-nums">0 <span class="text-sm font-normal text-slate-400">/ 0 แห่ง</span></h2>
+        <p id="kpi-staff-sub" class="text-xs font-noto text-slate-300 mt-1 tabular-nums">
+          บุคลากรรวม 0 คน (แผนไทย 0 • ประยุกต์ 0)
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ANALYTICAL GRID: LEFT/CENTER MAP + RANKING BAR | RIGHT/BOTTOM TABLE  -->
+    <!-- ===================================================================== -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left / Center Column: Map + Ranking Bar Chart -->
+      <div class="lg:col-span-7 space-y-5">
+        <!-- Interactive Thai Choropleth & Scatter Map -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col h-[560px]">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="map-title" class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                  <i class="fa-solid fa-map-location-dot text-sky-400"></i>
+                  <span>แผนที่ร้อยละความครอบคลุมครั้งบริการ IMC แผนไทยฯ (77 จังหวัด)</span>
+                </h2>
+                <button
+                  id="btn-map-back"
+                  type="button"
+                  onclick="handleMapBack()"
+                  class="hidden text-[11px] font-noto bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 px-2.5 py-1 rounded-lg border border-sky-400/40 transition cursor-pointer"
+                >
+                  <i class="fa-solid fa-arrow-left mr-1"></i> กลับแผนที่ประเทศ
+                </button>
+              </div>
+              <p id="map-subtitle" class="text-xs font-noto text-slate-400 mt-0.5">
+                คลิกที่จังหวัดบนแผนที่เพื่อเจาะลึกระดับอำเภอ/เขต หรือคลิกที่จุดหมุดพิกัดเพื่อดูรายละเอียดและเปิด Google Maps
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="map-metric"
+                onchange="onMapMetricChange(this.value)"
+                class="bg-slate-900 text-sky-100 text-xs py-1.5 px-3 rounded-xl border border-sky-500/35 focus:outline-none focus:border-sky-400 font-noto cursor-pointer"
+              >
+                <option value="cov_pct" selected>ร้อยละครั้งบริการแผนไทยฯ (result_v / target_v)</option>
+                <option value="result_v">จำนวนครั้งบริการแผนไทยฯ (result_v)</option>
+                <option value="target_v">จำนวนครั้งผู้ป่วย IMC ทั้งหมด (target_v)</option>
+                <option value="staff_total">จำนวนบุคลากร (แผนไทย + ประยุกต์)</option>
+                <option value="active_fac_pct">ร้อยละหน่วยที่มีการจัดบริการ (คอลัมน์ R)</option>
+              </select>
+
+              <label class="inline-flex items-center gap-1.5 bg-slate-900/95 hover:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700 text-xs text-slate-200 font-noto cursor-pointer select-none">
+                <input id="toggle-pins" type="checkbox" checked onchange="renderMap()" class="accent-amber-400 rounded cursor-pointer" />
+                <i class="fa-solid fa-location-dot text-amber-300"></i>
+                <span>จุดพิกัด (<span id="pin-count-label" class="tabular-nums">0</span>)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="relative flex-1 w-full rounded-xl overflow-hidden bg-slate-950/90 border border-slate-800/90">
+            <div id="thai-map" class="w-full h-full"></div>
+
+            <!-- Floating Detail Card when a facility coordinate pin is clicked -->
+            <div
+              id="selected-pin-card"
+              class="hidden absolute top-3 right-3 z-20 w-[calc(100%-1.5rem)] max-w-xs rounded-2xl bg-slate-950/95 backdrop-blur-md border border-amber-300/40 shadow-2xl p-3.5 text-xs font-noto"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-300/30 mb-1">
+                    <i class="fa-solid fa-location-dot"></i> จุดพิกัดหน่วยบริการที่เลือก
+                  </span>
+                  <h4 id="pin-card-name" class="text-sm font-bold text-white leading-snug break-words"></h4>
+                  <p id="pin-card-meta" class="text-[11px] text-slate-400 mt-0.5 leading-tight"></p>
+                </div>
+                <button
+                  type="button"
+                  onclick="clearSelectedPin()"
+                  class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                  title="ปิดการ์ดพิกัด"
+                  aria-label="ปิดการ์ดพิกัด"
+                >
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div class="mt-2.5 pt-2.5 border-t border-slate-800/90 grid grid-cols-3 gap-1.5 text-center tabular-nums">
+                <div class="rounded-xl bg-slate-900/90 p-1.5 border border-slate-800">
+                  <div class="text-[10px] text-slate-400">result_v</div>
+                  <div id="pin-card-result-v" class="text-xs font-bold text-amber-200 mt-0.5">0</div>
+                </div>
+                <div class="rounded-xl bg-slate-900/90 p-1.5 border border-slate-800">
+                  <div class="text-[10px] text-slate-400">target_v</div>
+                  <div id="pin-card-target-v" class="text-xs font-bold text-sky-200 mt-0.5">0</div>
+                </div>
+                <div class="rounded-xl bg-slate-900/90 p-1.5 border border-slate-800">
+                  <div class="text-[10px] text-slate-400">ร้อยละ</div>
+                  <div id="pin-card-cov" class="text-xs font-bold text-sky-300 mt-0.5">0.0%</div>
+                </div>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                <span id="pin-card-status" class="px-2 py-0.5 rounded-full border"></span>
+                <span id="pin-card-coord" class="text-slate-400 font-mono text-[10px] tabular-nums truncate"></span>
+              </div>
+
+              <a
+                id="pin-card-gmaps-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-3 w-full inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs py-2 px-3 rounded-xl shadow-md transition"
+              >
+                <i class="fa-solid fa-up-right-from-square"></i>
+                <span>เปิดพิกัดใน Google Maps</span>
+              </a>
+            </div>
+
+            <div id="map-empty-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center text-center p-4">
+              <i class="fa-solid fa-map-pin text-2xl text-slate-500 mb-2"></i>
+              <p id="map-empty-text" class="text-xs font-noto text-slate-300">ไม่พบข้อมูลขอบเขตแผนที่สำหรับตัวกรองที่เลือก</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top / Bottom Ranking Bar Chart -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h3 id="ranking-title" class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i class="fa-solid fa-ranking-star text-amber-300"></i>
+                <span>อันดับพื้นที่ตามตัวชี้วัดที่เลือก</span>
+              </h3>
+              <p id="ranking-subtitle" class="text-xs font-noto text-slate-400">คลิกที่แท่งกราฟเพื่อเจาะลึกพื้นที่</p>
+            </div>
+
+            <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs font-noto self-start sm:self-auto">
+              <button
+                id="btn-rank-top"
+                type="button"
+                onclick="setRankingMode('TOP')"
+                class="px-3 py-1 rounded-lg bg-blue-700 text-white font-medium transition cursor-pointer"
+              >
+                สูงสุด 10 อันดับ
+              </button>
+              <button
+                id="btn-rank-bottom"
+                type="button"
+                onclick="setRankingMode('BOTTOM')"
+                class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                ต่ำสุด 10 อันดับ
+              </button>
+            </div>
+          </div>
+
+          <div id="ranking-chart" class="w-full h-[300px]"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom Column: Searchable, Sortable, Paginated Facility Table -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-col gap-3 mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i class="fa-solid fa-table-list text-sky-400"></i>
+                <span>ตารางข้อมูลหน่วยบริการ IMC-2569</span>
+              </h3>
+              <p id="table-count-info" class="text-xs font-noto text-slate-400 tabular-nums mt-0.5">
+                แสดง 0 รายการ
+              </p>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs font-noto">
+              <label for="page-size-select" class="text-slate-400">แถว/หน้า:</label>
+              <select
+                id="page-size-select"
+                onchange="onPageSizeChange(this.value)"
+                class="bg-slate-900 text-slate-200 py-1 px-2 rounded-lg border border-slate-700 focus:outline-none focus:border-sky-400 cursor-pointer"
+              >
+                <option value="15" selected>15</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Search Input -->
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              id="table-search"
+              type="text"
+              oninput="onTableSearch(this.value)"
+              placeholder="ค้นหารหัส 5 หลัก (เช่น 00935), ชื่อหน่วยบริการ, อำเภอ, จังหวัด..."
+              class="w-full bg-slate-900/95 text-xs text-white pl-9 pr-8 py-2 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto placeholder:text-slate-500"
+            />
+            <button
+              id="btn-clear-search"
+              type="button"
+              onclick="clearTableSearch()"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs cursor-pointer"
+              title="ล้างคำค้นหา"
+            >
+              <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Table Container -->
+        <div class="overflow-x-auto overflow-y-auto max-h-[690px] rounded-xl border border-slate-800/90">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10 bg-slate-900/95 backdrop-blur-xs text-slate-300 text-[11px] font-noto border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-2.5 cursor-pointer hover:text-sky-300 whitespace-nowrap" onclick="sortTable('hospcode')">
+                  รหัส <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 cursor-pointer hover:text-sky-300" onclick="sortTable('name')">
+                  หน่วยบริการ / พื้นที่ <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 text-right cursor-pointer hover:text-sky-300 whitespace-nowrap" onclick="sortTable('result_v')">
+                  result_v <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 text-right cursor-pointer hover:text-sky-300 whitespace-nowrap" onclick="sortTable('target_v')">
+                  target_v <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 text-right cursor-pointer hover:text-sky-300 whitespace-nowrap" onclick="sortTable('cov_pct')">
+                  ร้อยละ <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 text-center cursor-pointer hover:text-sky-300 whitespace-nowrap" onclick="sortTable('has_service')">
+                  สถานะ (R) <i class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                </th>
+                <th class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                  Google Maps
+                </th>
+              </tr>
+            </thead>
+            <tbody id="facility-table-body" class="divide-y divide-slate-800/70 text-xs font-noto text-slate-200"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs font-noto">
+          <span id="pagination-summary" class="text-slate-400 tabular-nums">หน้า 1 / 1</span>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="btn-prev-page"
+              type="button"
+              onclick="changePage(-1)"
+              class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 transition cursor-pointer"
+            >
+              <i class="fa-solid fa-chevron-left mr-1"></i> ก่อนหน้า
+            </button>
+            <button
+              id="btn-next-page"
+              type="button"
+              onclick="changePage(1)"
+              class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 transition cursor-pointer"
+            >
+              ถัดไป <i class="fa-solid fa-chevron-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. CONSTANTS & GOOGLE SHEETS ENDPOINTS
+    // -----------------------------------------------------------------------
+    const SPREADSHEET_ID = "1z9ozKkDnW0lYbIByWXa4ImUqYA0V5rQkP65Co9nwDpU";
+    const SHEET_MAIN_NAME = "IMC-69";
+    const SHEET_MAIN_RANGE = "A1:R5556";
+    const SHEET_COORD_NAME = "พิกัด";
+    const SHEET_COORD_RANGE = "A1:C907";
+    const COLUMN_R_INDEX = 17; // 0-based index 17 = Column R ("มีการจัดบริการ")
+
+    const PROVINCE_GEOJSON_URL = "https://raw.githubusercontent.com/apisit/thailand.json/master/thailand.json";
+    const AMPHOE_GEOJSON_URL = "https://raw.githubusercontent.com/chingchai/OpenGISData-Thailand/master/districts.geojson";
+
+    // Comprehensive 77-province English/variant-to-Thai normalization map
+    const enToThProvinceMap = {
+      "bangkok": "กรุงเทพมหานคร",
+      "bangkok metropolis": "กรุงเทพมหานคร",
+      "krung thep maha nakhon": "กรุงเทพมหานคร",
+      "chiang mai": "เชียงใหม่",
+      "chiang rai": "เชียงราย",
+      "phuket": "ภูเก็ต",
+      "chon buri": "ชลบุรี",
+      "chonburi": "ชลบุรี",
+      "nakhon ratchasima": "นครราชสีมา",
+      "songkhla": "สงขลา",
+      "nakhon si thammarat": "นครศรีธรรมราช",
+      "surat thani": "สุราษฎร์ธานี",
+      "ubon ratchathani": "อุบลราชธานี",
+      "khon kaen": "ขอนแก่น",
+      "udon thani": "อุดรธานี",
+      "nonthaburi": "นนทบุรี",
+      "pathum thani": "ปทุมธานี",
+      "samut prakan": "สมุทรปราการ",
+      "rayong": "ระยอง",
+      "chachoengsao": "ฉะเชิงเทรา",
+      "chanthaburi": "จันทบุรี",
+      "kanchanaburi": "กาญจนบุรี",
+      "ratchaburi": "ราชบุรี",
+      "phetchaburi": "เพชรบุรี",
+      "prachuap khiri khan": "ประจวบคีรีขันธ์",
+      "phra nakhon si ayutthaya": "พระนครศรีอยุธยา",
+      "ayutthaya": "พระนครศรีอยุธยา",
+      "saraburi": "สระบุรี",
+      "lop buri": "ลพบุรี",
+      "lopburi": "ลพบุรี",
+      "phitsanulok": "พิษณุโลก",
+      "lampang": "ลำปาง",
+      "lamphun": "ลำพูน",
+      "nan": "น่าน",
+      "phrae": "แพร่",
+      "mae hong son": "แม่ฮ่องสอน",
+      "sukhothai": "สุโขทัย",
+      "tak": "ตาก",
+      "buri ram": "บุรีรัมย์",
+      "buriram": "บุรีรัมย์",
+      "surin": "สุรินทร์",
+      "si sa ket": "ศรีสะเกษ",
+      "sisaket": "ศรีสะเกษ",
+      "yasothon": "ยโสธร",
+      "chaiyaphum": "ชัยภูมิ",
+      "roi et": "ร้อยเอ็ด",
+      "maha sarakham": "มหาสารคาม",
+      "kalasin": "กาฬสินธุ์",
+      "sakon nakhon": "สกลนคร",
+      "nakhon phanom": "นครพนม",
+      "mukdahan": "มุกดาหาร",
+      "bueng kan": "บึงกาฬ",
+      "buengkan": "บึงกาฬ",
+      "buogkan": "บึงกาฬ",
+      "bung kan": "บึงกาฬ",
+      "nong khai": "หนองคาย",
+      "nong bua lam phu": "หนองบัวลำภู",
+      "loei": "เลย",
+      "trang": "ตรัง",
+      "phatthalung": "พัทลุง",
+      "satun": "สตูล",
+      "krabi": "กระบี่",
+      "phangnga": "พังงา",
+      "phang nga": "พังงา",
+      "ranong": "ระนอง",
+      "chumphon": "ชุมพร",
+      "pattani": "ปัตตานี",
+      "yala": "ยะลา",
+      "narathiwat": "นราธิวาส",
+      "phetchabun": "เพชรบูรณ์",
+      "phichit": "พิจิตร",
+      "nakhon sawan": "นครสวรรค์",
+      "uthai thani": "อุทัยธานี",
+      "kamphaeng phet": "กำแพงเพชร",
+      "uttaradit": "อุตรดิตถ์",
+      "phayao": "พะเยา",
+      "sing buri": "สิงห์บุรี",
+      "singburi": "สิงห์บุรี",
+      "chai nat": "ชัยนาท",
+      "chainat": "ชัยนาท",
+      "ang thong": "อ่างทอง",
+      "suphan buri": "สุพรรณบุรี",
+      "suphanburi": "สุพรรณบุรี",
+      "nakhon pathom": "นครปฐม",
+      "samut sakhon": "สมุทรสาคร",
+      "samut songkhram": "สมุทรสงคราม",
+      "nakhon nayok": "นครนายก",
+      "prachin buri": "ปราจีนบุรี",
+      "prachinburi": "ปราจีนบุรี",
+      "sa kaeo": "สระแก้ว",
+      "sakaeo": "สระแก้ว",
+      "trat": "ตราด",
+      "amnat charoen": "อำนาจเจริญ"
+    };
+
+    const METRIC_META = {
+      cov_pct: {
+        label: "ร้อยละความครอบคลุมครั้งบริการ IMC แผนไทยฯ (result_v / target_v)",
+        short: "ร้อยละ (%)",
+        unit: "%",
+        format: (v) => `${Number(v || 0).toFixed(2)}%`
+      },
+      result_v: {
+        label: "จำนวนครั้งของผู้ป่วย IMC ที่มารับบริการแผนไทยฯ (result_v)",
+        short: "result_v (ครั้ง)",
+        unit: "ครั้ง",
+        format: (v) => `${Math.round(Number(v || 0)).toLocaleString("th-TH")} ครั้ง`
+      },
+      target_v: {
+        label: "จำนวนครั้งของผู้ป่วย IMC ที่มารับบริการ (target_v)",
+        short: "target_v (ครั้ง)",
+        unit: "ครั้ง",
+        format: (v) => `${Math.round(Number(v || 0)).toLocaleString("th-TH")} ครั้ง`
+      },
+      staff_total: {
+        label: "จำนวนบุคลากร (แพทย์แผนไทย + แพทย์แผนไทยประยุกต์)",
+        short: "บุคลากร (คน)",
+        unit: "คน",
+        format: (v) => `${Math.round(Number(v || 0)).toLocaleString("th-TH")} คน`
+      },
+      active_fac_pct: {
+        label: "ร้อยละหน่วยบริการที่มีการจัดบริการตามคอลัมน์ R (%)",
+        short: "หน่วยจัดบริการ (%)",
+        unit: "%",
+        format: (v) => `${Number(v || 0).toFixed(1)}%`
+      }
+    };
+
+    // Offline fallback sample dataset (only used if live fetch fails & no file is uploaded)
+    const SAMPLE_MAIN_ROWS = [
+      { hospcode: "00935", b_year: "2569", target: 142, result: 89, target_v: 410, result_v: 256, "ชื่อหน่วยบริการ": "โรงพยาบาลพระนครศรีอยุธยา", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลทั่วไป", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 4", "จังหวัด": "พระนครศรีอยุธยา", "อำเภอ/เขต": "พระนครศรีอยุธยา", "ตำบล/แขวง": "ประตูชัย", "พิกัด": "14.3568, 100.5681", "แพทย์แผนไทย": 4, "แพทย์แผนไทยประยุกต์": 2, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "11256", b_year: "2569", target: 96, result: 64, target_v: 280, result_v: 192, "ชื่อหน่วยบริการ": "โรงพยาบาลมหาราชนครเชียงใหม่", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลศูนย์", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 1", "จังหวัด": "เชียงใหม่", "อำเภอ/เขต": "เมืองเชียงใหม่", "ตำบล/แขวง": "สุเทพ", "พิกัด": "18.7897, 98.9846", "แพทย์แผนไทย": 3, "แพทย์แผนไทยประยุกต์": 3, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "10703", b_year: "2569", target: 185, result: 118, target_v: 520, result_v: 338, "ชื่อหน่วยบริการ": "โรงพยาบาลขอนแก่น", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลศูนย์", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 7", "จังหวัด": "ขอนแก่น", "อำเภอ/เขต": "เมืองขอนแก่น", "ตำบล/แขวง": "ในเมือง", "พิกัด": "16.4322, 102.8236", "แพทย์แผนไทย": 5, "แพทย์แผนไทยประยุกต์": 2, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "10672", b_year: "2569", target: 210, result: 126, target_v: 610, result_v: 372, "ชื่อหน่วยบริการ": "โรงพยาบาลมหาราชนครราชสีมา", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลศูนย์", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 9", "จังหวัด": "นครราชสีมา", "อำเภอ/เขต": "เมืองนครราชสีมา", "ตำบล/แขวง": "ในเมือง", "พิกัด": "14.9799, 102.0978", "แพทย์แผนไทย": 6, "แพทย์แผนไทยประยุกต์": 3, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "10726", b_year: "2569", target: 128, result: 82, target_v: 360, result_v: 234, "ชื่อหน่วยบริการ": "โรงพยาบาลหาดใหญ่", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลศูนย์", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 12", "จังหวัด": "สงขลา", "อำเภอ/เขต": "หาดใหญ่", "ตำบล/แขวง": "หาดใหญ่", "พิกัด": "7.0086, 100.4747", "แพทย์แผนไทย": 4, "แพทย์แผนไทยประยุกต์": 2, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "13777", b_year: "2569", target: 88, result: 41, target_v: 245, result_v: 118, "ชื่อหน่วยบริการ": "โรงพยาบาลพระนั่งเกล้า", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "โรงพยาบาลศูนย์", "สังกัด": "สำนักงานปลัดกระทรวงสาธารณสุข", "เขตบริการ": "เขตสุขภาพที่ 4", "จังหวัด": "นนทบุรี", "อำเภอ/เขต": "เมืองนนทบุรี", "ตำบล/แขวง": "บางกระสอ", "พิกัด": "13.8615, 100.4912", "แพทย์แผนไทย": 3, "แพทย์แผนไทยประยุกต์": 1, "มีการจัดบริการ": "มีการจัดบริการ" },
+      { hospcode: "11054", b_year: "2569", target: 64, result: 12, target_v: 150, result_v: 35, "ชื่อหน่วยบริการ": "รพ.สต.ตัวอย่าง บ้านหนองแวง", "ประเภทองค์กร": "ภาครัฐ", "ประเภทหน่วยบริการสุขภาพ": "รพ.สต.", "สังกัด": "องค์การบริหารส่วนจังหวัด", "เขตบริการ": "เขตสุขภาพที่ 10", "จังหวัด": "อุบลราชธานี", "อำเภอ/เขต": "วารินชำราบ", "ตำบล/แขวง": "แสนสุข", "พิกัด": "", "แพทย์แผนไทย": 1, "แพทย์แผนไทยประยุกต์": 0, "มีการจัดบริการ": "ไม่มีการจัดบริการ" }
+    ];
+
+    const SAMPLE_COORD_ROWS = [
+      { hospcode: "00935", "ชื่อหน่วยบริการ": "โรงพยาบาลพระนครศรีอยุธยา", "พิกัด": "14.3568, 100.5681" },
+      { hospcode: "11256", "ชื่อหน่วยบริการ": "โรงพยาบาลมหาราชนครเชียงใหม่", "พิกัด": "18.7897, 98.9846" },
+      { hospcode: "10703", "ชื่อหน่วยบริการ": "โรงพยาบาลขอนแก่น", "พิกัด": "16.4322, 102.8236" },
+      { hospcode: "10672", "ชื่อหน่วยบริการ": "โรงพยาบาลมหาราชนครราชสีมา", "พิกัด": "14.9799, 102.0978" },
+      { hospcode: "10726", "ชื่อหน่วยบริการ": "โรงพยาบาลหาดใหญ่", "พิกัด": "7.0086, 100.4747" },
+      { hospcode: "13777", "ชื่อหน่วยบริการ": "โรงพยาบาลพระนั่งเกล้า", "พิกัด": "13.8615, 100.4912" }
+    ];
+
+    // -----------------------------------------------------------------------
+    // 2. APPLICATION STATE
+    // -----------------------------------------------------------------------
+    let allFacilities = [];
+    let filteredFacilities = [];
+    let currentAreaAgg = [];
+    let isSampleData = false;
+
+    const filters = {
+      region: "ALL",
+      prov: "ALL",
+      amp: "ALL",
+      type: "ALL",
+      aff: "ALL",
+      status: "ALL",
+      search: ""
+    };
+
+    let mapMetric = "cov_pct";
+    let rankingMode = "TOP";
+    let tableSort = { key: "result_v", asc: false };
+    let pagination = { page: 1, pageSize: 15 };
+    let dynamicThresholds = { low: 20, high: 50 };
+
+    let mapChart = null;
+    let rankingChart = null;
+    let provinceGeoJson = null;
+    let amphoeGeoJson = null;
+    let geoLoadAttempted = false;
+    let selectedFacilityPin = null;
+
+    // -----------------------------------------------------------------------
+    // 3. NORMALIZATION & PARSING HELPERS
+    // -----------------------------------------------------------------------
+    function normalizeRegionName(raw) {
+      if (!raw) return "ไม่ระบุเขตสุขภาพ";
+      const cleaned = String(raw).replace(/\s+/g, " ").trim();
+      const match = cleaned.match(/(?:เขตสุขภาพ(?:\s*ที่)?|เขตบริการ(?:\s*ที่)?|เขต)\s*0*(\d+)/i);
+      if (match && match[1]) {
+        const num = parseInt(match[1], 10);
+        if (num >= 1 && num <= 20) {
+          return `เขตสุขภาพที่ ${num}`;
+        }
+      }
+      return cleaned || "ไม่ระบุเขตสุขภาพ";
+    }
+
+    function extractRegionOrder(regionName) {
+      const str = String(regionName || "").trim();
+      const match = str.match(/(\d+)/);
+      if (match && match[1]) {
+        return parseInt(match[1], 10);
+      }
+      return Number.MAX_SAFE_INTEGER;
+    }
+
+    function compareRegionsAscending(a, b) {
+      const orderA = extractRegionOrder(a);
+      const orderB = extractRegionOrder(b);
+      if (orderA !== orderB) return orderA - orderB;
+      return String(a || "").localeCompare(String(b || ""), "th");
+    }
+
+    function normalizeHospcode(raw) {
+      if (raw === null || raw === undefined) return "";
+      const str = String(raw).trim();
+      if (!str) return "";
+      if (/^\d+$/.test(str)) {
+        return str.length < 5 ? str.padStart(5, "0") : str;
+      }
+      return str;
+    }
+
+    function normalizeProvinceName(name) {
+      if (!name) return "";
+      let cleaned = String(name).replace(/\s+/g, " ").trim();
+      cleaned = cleaned.replace(/^จังหวัด\s*/, "").replace(/^จ\.\s*/, "").trim();
+      const lower = cleaned.toLowerCase();
+      if (enToThProvinceMap[lower]) {
+        return enToThProvinceMap[lower];
+      }
+      return cleaned;
+    }
+
+    function normalizeAmphoeName(name) {
+      if (!name) return "";
+      let cleaned = String(name).replace(/\s+/g, " ").trim();
+      cleaned = cleaned
+        .replace(/^อำเภอ\s*/, "")
+        .replace(/^อ\.\s*/, "")
+        .replace(/^เขต\s*/, "")
+        .trim();
+
+      const aliasMap = {
+        "เมือง": "เมือง",
+        "บางเขน": "บางเขน",
+        "คลองหลวง": "คลองหลวง",
+        "พระนครศรีอยุธยา": "พระนครศรีอยุธยา"
+      };
+      return aliasMap[cleaned] || cleaned;
+    }
+
+    function toNumber(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+      const cleaned = String(val).replace(/,/g, "").replace(/%/g, "").trim();
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function parseCoordinatePair(rawCoord) {
+      if (!rawCoord) return null;
+      const str = String(rawCoord).trim();
+      if (!str) return null;
+      const matches = str.match(/-?\d+(?:\.\d+)?/g);
+      if (!matches || matches.length < 2) return null;
+
+      let lat = parseFloat(matches[0]);
+      let lng = parseFloat(matches[1]);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+      // In Thailand: lat is roughly 5..21, lng is roughly 97..106.
+      // Swap if someone entered lng first and lat second.
+      if (lat > 90 && lng < 30) {
+        const tmp = lat;
+        lat = lng;
+        lng = tmp;
+      }
+
+      if (lat < 4.5 || lat > 22 || lng < 96 || lng > 107) return null;
+      return { lat, lng };
+    }
+
+    /**
+     * Reads raw service status directly from Column R ("มีการจัดบริการ", index 17).
+     * Never infers from result_v or practitioner counts.
+     */
+    function extractColumnRRawValue(rowObj, orderedValues) {
+      if (rowObj && Object.prototype.hasOwnProperty.call(rowObj, "มีการจัดบริการ")) {
+        return rowObj["มีการจัดบริการ"];
+      }
+      if (rowObj) {
+        const matchedKey = Object.keys(rowObj).find(
+          (k) => String(k || "").replace(/\s+/g, "").trim() === "มีการจัดบริการ"
+        );
+        if (matchedKey !== undefined) {
+          return rowObj[matchedKey];
+        }
+      }
+      if (Array.isArray(orderedValues) && orderedValues.length > COLUMN_R_INDEX) {
+        return orderedValues[COLUMN_R_INDEX];
+      }
+      return "";
+    }
+
+    function normalizeColumnRServiceStatus(raw) {
+      const trimmed = String(raw ?? "").trim();
+      if (!trimmed) return "ไม่มีการจัดบริการ";
+      if (trimmed.includes("ไม่มีการจัดบริการ")) return "ไม่มีการจัดบริการ";
+      if (trimmed.includes("มีการจัดบริการ")) return "มีการจัดบริการ";
+      if (trimmed === "1" || trimmed.toLowerCase() === "true") return "มีการจัดบริการ";
+      return "ไม่มีการจัดบริการ";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeJs(str) {
+      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    function buildGoogleMapsUrl(lat, lng) {
+      if (lat === null || lng === null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
+        return "";
+      }
+      return `https://www.google.com/maps?q=${Number(lat)},${Number(lng)}`;
+    }
+
+    function selectFacilityPin(facility) {
+      const card = document.getElementById("selected-pin-card");
+      if (!facility || !facility.has_coord || facility.lat === null || facility.lng === null) {
+        clearSelectedPin();
+        return;
+      }
+
+      selectedFacilityPin = facility;
+      const gmapsUrl = buildGoogleMapsUrl(facility.lat, facility.lng);
+      const ampText = facility.amp
+        ? `${facility.prov === "กรุงเทพมหานคร" ? "เขต" : "อ."}${facility.amp}`
+        : "-";
+      const isActive = facility.has_service === "มีการจัดบริการ";
+
+      document.getElementById("pin-card-name").textContent = `${facility.name} (${facility.hospcode})`;
+      document.getElementById("pin-card-meta").textContent =
+        `${ampText} • จ.${facility.prov} • ${facility.type || "ไม่ระบุประเภท"}`;
+      document.getElementById("pin-card-result-v").textContent = facility.result_v.toLocaleString("th-TH");
+      document.getElementById("pin-card-target-v").textContent = facility.target_v.toLocaleString("th-TH");
+      document.getElementById("pin-card-cov").textContent = `${facility.cov_pct.toFixed(1)}%`;
+
+      const statusEl = document.getElementById("pin-card-status");
+      statusEl.textContent = facility.has_service;
+      statusEl.className = isActive
+        ? "px-2 py-0.5 rounded-full border bg-sky-500/15 text-sky-200 border-sky-400/35"
+        : "px-2 py-0.5 rounded-full border bg-slate-800 text-slate-400 border-slate-700";
+
+      document.getElementById("pin-card-coord").textContent =
+        `${facility.lat.toFixed(5)}, ${facility.lng.toFixed(5)}`;
+
+      const linkEl = document.getElementById("pin-card-gmaps-link");
+      linkEl.href = gmapsUrl;
+
+      card.classList.remove("hidden");
+    }
+
+    function clearSelectedPin() {
+      selectedFacilityPin = null;
+      const card = document.getElementById("selected-pin-card");
+      if (card) card.classList.add("hidden");
+    }
+
+    function focusFacilityPinById(facilityId) {
+      const target =
+        filteredFacilities.find((f) => f.id === facilityId) ||
+        allFacilities.find((f) => f.id === facilityId);
+      if (!target || !target.has_coord) return;
+      document.getElementById("toggle-pins").checked = true;
+      selectFacilityPin(target);
+      renderMap();
+    }
+
+    function showAlert(type, htmlMsg) {
+      const box = document.getElementById("alert-box");
+      const msgEl = document.getElementById("alert-message");
+      box.classList.remove("hidden", "bg-amber-950/70", "border-amber-500/40", "text-amber-100", "bg-rose-950/70", "border-rose-500/40", "text-rose-100", "bg-sky-950/70", "border-sky-500/40", "text-sky-100");
+
+      if (type === "warn") {
+        box.classList.add("bg-amber-950/70", "border-amber-500/40", "text-amber-100");
+        msgEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-300 mt-0.5 shrink-0"></i><div>${htmlMsg}</div>`;
+      } else if (type === "error") {
+        box.classList.add("bg-rose-950/70", "border-rose-500/40", "text-rose-100");
+        msgEl.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-300 mt-0.5 shrink-0"></i><div>${htmlMsg}</div>`;
+      } else {
+        box.classList.add("bg-sky-950/70", "border-sky-500/40", "text-sky-100");
+        msgEl.innerHTML = `<i class="fa-solid fa-circle-info text-sky-300 mt-0.5 shrink-0"></i><div>${htmlMsg}</div>`;
+      }
+    }
+
+    function dismissAlert() {
+      document.getElementById("alert-box").classList.add("hidden");
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. DATA INGESTION (GOOGLE SHEETS GVIZ CSV/JSON & SHEETJS UPLOAD)
+    // -----------------------------------------------------------------------
+    function parseCsvWithSheetJs(csvText) {
+      const wb = XLSX.read(csvText, { type: "string", raw: true });
+      const firstSheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[firstSheetName];
+      const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+      if (!matrix || matrix.length === 0) return [];
+
+      const headers = matrix[0].map((h, idx) => String(h || "").trim() || `col_${idx}`);
+      return matrix.slice(1).map((rowArr) => {
+        const obj = { __orderedValues: rowArr };
+        headers.forEach((colName, i) => {
+          if (obj[colName] === undefined) {
+            obj[colName] = rowArr[i] !== undefined ? String(rowArr[i]).trim() : "";
+          }
+        });
+        return obj;
+      });
+    }
+
+    function parseGvizJsonResponse(text) {
+      const startIdx = text.indexOf("{");
+      const endIdx = text.lastIndexOf("}");
+      if (startIdx === -1 || endIdx === -1) {
+        throw new Error("Invalid GViz JSON response");
+      }
+      const jsonStr = text.slice(startIdx, endIdx + 1);
+      const parsed = JSON.parse(jsonStr);
+      if (parsed.status === "error") {
+        const errMsg = parsed.errors && parsed.errors[0] ? parsed.errors[0].detailed_message || parsed.errors[0].message : "Sheet query error";
+        throw new Error(errMsg);
+      }
+      const cols = (parsed.table.cols || []).map((c, idx) => (c.label || c.id || `col_${idx}`).trim());
+      return (parsed.table.rows || []).map((rowObj) => {
+        const cells = rowObj.c || [];
+        const orderedValues = cols.map((_, i) => {
+          const cell = cells[i];
+          if (!cell) return "";
+          if (cell.f !== undefined && cell.f !== null && String(cell.f).trim() !== "") return String(cell.f).trim();
+          if (cell.v !== undefined && cell.v !== null) return String(cell.v).trim();
+          return "";
+        });
+
+        const obj = { __orderedValues: orderedValues };
+        cols.forEach((colName, i) => {
+          if (obj[colName] === undefined) {
+            obj[colName] = orderedValues[i];
+          }
+        });
+        return obj;
+      });
+    }
+
+    async function fetchSheetTab(sheetName, rangeStr) {
+      const encodedSheet = encodeURIComponent(sheetName);
+      const encodedRange = rangeStr ? `&range=${encodeURIComponent(rangeStr)}` : "";
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodedSheet}${encodedRange}`;
+      const jsonUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodedSheet}${encodedRange}`;
+
+      try {
+        const res = await fetch(csvUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        if (text.trim().startsWith("<!DOCTYPE html") || text.includes("<html")) {
+          throw new Error("ชีตยังไม่เปิดสิทธิ์สาธารณะ (Anyone with the link can view)");
+        }
+        return parseCsvWithSheetJs(text);
+      } catch (csvErr) {
+        const resJson = await fetch(jsonUrl, { cache: "no-store" });
+        if (!resJson.ok) throw new Error(`HTTP ${resJson.status}`);
+        const jsonText = await resJson.text();
+        return parseGvizJsonResponse(jsonText);
+      }
+    }
+
+    function mergeFacilitiesAndCoordinates(mainRows, coordRows) {
+      const coordMap = new Map();
+
+      (coordRows || []).forEach((cr) => {
+        const ordered = cr.__orderedValues || [];
+        const code = normalizeHospcode(
+          cr["hospcode"] ?? cr["Hospcode"] ?? cr["รหัสหน่วยบริการ"] ?? ordered[0] ?? ""
+        );
+        if (!code) return;
+        const parsed = parseCoordinatePair(
+          cr["พิกัด"] ?? cr["coord"] ?? cr["lat_lng"] ?? ordered[2] ?? ""
+        );
+        if (parsed) {
+          coordMap.set(code, parsed);
+        } else {
+          const lat = toNumber(cr["lat"] ?? cr["latitude"]);
+          const lng = toNumber(cr["lng"] ?? cr["lon"] ?? cr["longitude"]);
+          if (lat !== 0 && lng !== 0) {
+            const pair = parseCoordinatePair(`${lat}, ${lng}`);
+            if (pair) coordMap.set(code, pair);
+          }
+        }
+      });
+
+      const records = [];
+      (mainRows || []).forEach((r, idx) => {
+        const ordered = r.__orderedValues || [];
+        const hospcode = normalizeHospcode(r["hospcode"] ?? r["Hospcode"] ?? ordered[0] ?? "");
+        const name = String(r["ชื่อหน่วยบริการ"] ?? r["หน่วยบริการ"] ?? ordered[6] ?? "").trim();
+        const provRaw = r["จังหวัด"] ?? r["ชื่อจังหวัด"] ?? ordered[11] ?? "";
+        const prov = normalizeProvinceName(provRaw);
+        const ampRaw = r["อำเภอ/เขต"] ?? r["อำเภอ"] ?? ordered[12] ?? "";
+        const amp = normalizeAmphoeName(ampRaw);
+        const tambon = String(r["ตำบล/แขวง"] ?? r["ตำบล"] ?? ordered[13] ?? "").trim();
+        const region = normalizeRegionName(r["เขตบริการ"] ?? r["เขตสุขภาพ"] ?? ordered[10] ?? "");
+        const orgType = String(r["ประเภทองค์กร"] ?? ordered[7] ?? "").trim();
+        const facType = String(r["ประเภทหน่วยบริการสุขภาพ"] ?? r["ประเภทหน่วยบริการ"] ?? ordered[8] ?? "ไม่ระบุประเภท").trim() || "ไม่ระบุประเภท";
+        const aff = String(r["สังกัด"] ?? ordered[9] ?? "ไม่ระบุสังกัด").trim() || "ไม่ระบุสังกัด";
+        const bYear = String(r["b_year"] ?? ordered[1] ?? "2569").trim() || "2569";
+
+        if (!name && !prov && !hospcode) return;
+
+        // Primary visit metrics
+        const target_v = Math.max(0, Math.round(toNumber(r["target_v"] ?? ordered[4])));
+        const result_v = Math.max(0, Math.round(toNumber(r["result_v"] ?? ordered[5])));
+
+        // Supporting person metrics
+        const target = Math.max(0, Math.round(toNumber(r["target"] ?? ordered[2])));
+        const result = Math.max(0, Math.round(toNumber(r["result"] ?? ordered[3])));
+
+        // Practitioner headcounts
+        const ttm_staff = Math.max(0, Math.round(toNumber(r["แพทย์แผนไทย"] ?? ordered[15])));
+        const app_staff = Math.max(0, Math.round(toNumber(r["แพทย์แผนไทยประยุกต์"] ?? ordered[16])));
+        const staff_total = ttm_staff + app_staff;
+
+        // Service status read directly from Column R ("มีการจัดบริการ", index 17)
+        const rawColumnR = extractColumnRRawValue(r, ordered);
+        const has_service = normalizeColumnRServiceStatus(rawColumnR);
+
+        // Coordinate resolution: prefer "พิกัด" sheet (A1:C907) by hospcode, fallback to inline "พิกัด" column
+        const fromCoordSheet = hospcode ? coordMap.get(hospcode) : null;
+        const inlineCoord = parseCoordinatePair(r["พิกัด"] ?? ordered[14]);
+        const chosenCoord = fromCoordSheet || inlineCoord || null;
+
+        // Coverage percentage strictly from result_v / target_v (0 when target_v is 0)
+        const cov_pct = target_v > 0 ? (result_v / target_v) * 100 : 0;
+
+        records.push({
+          id: `${hospcode || "row"}-${idx}`,
+          hospcode,
+          b_year: bYear,
+          name: name || `หน่วยบริการ ${hospcode}`,
+          orgType,
+          type: facType,
+          aff,
+          region,
+          prov,
+          amp,
+          tambon,
+          lat: chosenCoord ? chosenCoord.lat : null,
+          lng: chosenCoord ? chosenCoord.lng : null,
+          has_coord: Boolean(chosenCoord),
+          ttm_staff,
+          app_staff,
+          staff_total,
+          target_v,
+          result_v,
+          target,
+          result,
+          cov_pct,
+          has_service,
+          col_r_raw: String(rawColumnR ?? "").trim()
+        });
+      });
+
+      return records;
+    }
+
+    async function fetchGoogleSheetData(isManualRefresh = false) {
+      const statusEl = document.getElementById("sync-status-text");
+      const badgeEl = document.getElementById("data-mode-badge");
+      const refreshIcon = document.getElementById("refresh-icon");
+
+      refreshIcon.classList.add("fa-spin");
+      statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-sky-400 mr-1"></i> กำลังดึงข้อมูลสดจาก Google Sheets (ชีต "${escapeHtml(SHEET_MAIN_NAME)}" ${SHEET_MAIN_RANGE} และ "${escapeHtml(SHEET_COORD_NAME)}" ${SHEET_COORD_RANGE})...`;
+
+      try {
+        const [mainRows, coordRows] = await Promise.all([
+          fetchSheetTab(SHEET_MAIN_NAME, SHEET_MAIN_RANGE),
+          fetchSheetTab(SHEET_COORD_NAME, SHEET_COORD_RANGE).catch(() => [])
+        ]);
+
+        if (!mainRows || !mainRows.length) {
+          throw new Error(`ไม่พบข้อมูลในชีต "${SHEET_MAIN_NAME}"`);
+        }
+
+        allFacilities = mergeFacilitiesAndCoordinates(mainRows, coordRows);
+        isSampleData = false;
+
+        const nowStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const coordTotal = allFacilities.filter((f) => f.has_coord).length;
+
+        badgeEl.className = "text-[11px] font-noto px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-200 border border-sky-400/30";
+        badgeEl.innerHTML = `<i class="fa-solid fa-cloud-check mr-1 text-sky-300"></i> สำหรับเจ้าหน้าที่`;
+
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-sky-400 mr-1"></i> ซิงก์สำเร็จ (${allFacilities.length.toLocaleString("th-TH")} หน่วยบริการ • สถานะอิงคอลัมน์ R • มีพิกัด ${coordTotal.toLocaleString("th-TH")} แห่ง • อัปเดตล่าสุด ${nowStr} น.)`;
+
+        dismissAlert();
+        populateFilterOptions();
+        applyFilters();
+      } catch (err) {
+        console.warn("Google Sheets fetch failed:", err);
+        badgeEl.className = "text-[11px] font-noto px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/35";
+        badgeEl.innerHTML = `<i class="fa-solid fa-database mr-1 text-amber-300"></i> โหมดตัวอย่างออฟไลน์`;
+
+	statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i> ไม่สามารถดึงข้อมูลสดจาก Google Sheets ได้ชั่วคราว — กรุณาตรวจสอบสิทธิ์แชร์ชีต${isAdminMode() ? 'หรือกด "นำเข้าไฟล์ Excel/CSV"' : ''}`;
+
+showAlert(
+          "warn",
+          `<strong>ไม่สามารถเชื่อมต่อ Google Sheets อัตโนมัติได้:</strong> ${escapeHtml(err.message || "เกิดข้อผิดพลาดในการเชื่อมต่อ/CORS")}<br/>
+          ขณะนี้ระบบกำลังแสดง <strong>ข้อมูลตัวอย่างสำรอง (Sample Fallback)</strong> เพื่อให้คุณทดลองใช้งานฟีเจอร์แผนที่ ตัวชี้วัด และตารางได้ทันที สามารถ${isAdminMode() ? ' คลิก <strong>"นำเข้าไฟล์ Excel/CSV"</strong> หรือ' : ''}เปิดสิทธิ์แชร์ไฟล์ Google Sheets เป็น <em>ทุกคนที่มีลิงก์ดูได้</em> แล้วกด <strong>"รีเฟรชจาก Google Sheets"</strong>`
+        );
+
+        if (!allFacilities.length || isManualRefresh) {
+          allFacilities = mergeFacilitiesAndCoordinates(SAMPLE_MAIN_ROWS, SAMPLE_COORD_ROWS);
+          isSampleData = true;
+          populateFilterOptions();
+          applyFilters();
+        }
+      } finally {
+        refreshIcon.classList.remove("fa-spin");
+      }
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById("sync-status-text");
+      const badgeEl = document.getElementById("data-mode-badge");
+      statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-sky-400 mr-1"></i> กำลังอ่านไฟล์ "${escapeHtml(file.name)}"...`;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: "array", raw: true });
+
+          const mainSheetName = workbook.SheetNames.includes(SHEET_MAIN_NAME)
+            ? SHEET_MAIN_NAME
+            : workbook.SheetNames[0];
+          const coordSheetName = workbook.SheetNames.find((n) => n.trim() === SHEET_COORD_NAME);
+
+          const mainMatrix = XLSX.utils.sheet_to_json(workbook.Sheets[mainSheetName], { header: 1, defval: "", raw: false });
+          const mainHeaders = (mainMatrix[0] || []).map((h, idx) => String(h || "").trim() || `col_${idx}`);
+          const mainRows = mainMatrix.slice(1).map((rowArr) => {
+            const obj = { __orderedValues: rowArr };
+            mainHeaders.forEach((colName, i) => {
+              if (obj[colName] === undefined) {
+                obj[colName] = rowArr[i] !== undefined ? String(rowArr[i]).trim() : "";
+              }
+            });
+            return obj;
+          });
+
+          const coordRows = coordSheetName
+            ? XLSX.utils.sheet_to_json(workbook.Sheets[coordSheetName], { defval: "", raw: false })
+            : [];
+
+          allFacilities = mergeFacilitiesAndCoordinates(mainRows, coordRows);
+          isSampleData = false;
+
+          badgeEl.className = "text-[11px] font-noto px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/35";
+          badgeEl.innerHTML = `<i class="fa-solid fa-file-excel mr-1 text-amber-300"></i> ไฟล์นำเข้า`;
+
+          statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-sky-400 mr-1"></i> โหลดไฟล์ "${escapeHtml(file.name)}" สำเร็จ (${allFacilities.length.toLocaleString("th-TH")} หน่วยบริการ • สถานะอิงคอลัมน์ R)`;
+
+          dismissAlert();
+          resetFiltersStateOnly();
+          populateFilterOptions();
+          applyFilters();
+        } catch (err) {
+          console.error("File parse error:", err);
+          showAlert("error", `ไม่สามารถอ่านไฟล์ "${escapeHtml(file.name)}" ได้: ${escapeHtml(err.message)}`);
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. FILTERING, DRILL-DOWN & AGGREGATION (VISIT-BASED PRIMARY)
+    // -----------------------------------------------------------------------
+    function resetFiltersStateOnly() {
+      filters.region = "ALL";
+      filters.prov = "ALL";
+      filters.amp = "ALL";
+      filters.type = "ALL";
+      filters.aff = "ALL";
+      filters.status = "ALL";
+      filters.search = "";
+      document.getElementById("table-search").value = "";
+      document.getElementById("btn-clear-search").classList.add("hidden");
+    }
+
+    function resetAllFilters() {
+      resetFiltersStateOnly();
+      populateFilterOptions();
+      pagination.page = 1;
+      applyFilters();
+    }
+
+    function populateFilterOptions() {
+      const regions = [...new Set(allFacilities.map((f) => f.region).filter(Boolean))].sort(compareRegionsAscending);
+      const types = [...new Set(allFacilities.map((f) => f.type).filter(Boolean))].sort((a, b) => a.localeCompare(b, "th"));
+      const affs = [...new Set(allFacilities.map((f) => f.aff).filter(Boolean))].sort((a, b) => a.localeCompare(b, "th"));
+
+      if (filters.region !== "ALL" && !regions.includes(filters.region)) {
+        filters.region = "ALL";
+      }
+
+      fillSelect("filter-region", "ทุกเขตสุขภาพ (เขต 1–13)", regions);
+      fillSelect("filter-type", "ทุกประเภทหน่วยบริการ", types);
+      fillSelect("filter-aff", "ทุกสังกัด", affs);
+
+      updateProvinceFilterOptions();
+      updateAmphoeFilterOptions();
+      syncFilterSelectValues();
+    }
+
+    function fillSelect(selectId, defaultLabel, items) {
+      const el = document.getElementById(selectId);
+      const prev = el.value;
+      el.innerHTML = `<option value="ALL">${escapeHtml(defaultLabel)}</option>`;
+      items.forEach((item) => {
+        const opt = document.createElement("option");
+        opt.value = item;
+        opt.textContent = item;
+        el.appendChild(opt);
+      });
+      if (prev && items.includes(prev)) {
+        el.value = prev;
+      } else {
+        el.value = "ALL";
+      }
+    }
+
+    function updateProvinceFilterOptions() {
+      const regionScopedRows = filters.region === "ALL"
+        ? allFacilities
+        : allFacilities.filter((f) => f.region === filters.region);
+
+      const provs = [...new Set(regionScopedRows.map((f) => f.prov).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "th"));
+
+      if (filters.prov !== "ALL" && !provs.includes(filters.prov)) {
+        filters.prov = "ALL";
+        filters.amp = "ALL";
+      }
+
+      const defaultProvLabel = filters.region === "ALL"
+        ? `ทุกจังหวัด (${provs.length} จังหวัด)`
+        : `ทุกจังหวัดใน${filters.region} (${provs.length} จังหวัด)`;
+
+      fillSelect("filter-prov", defaultProvLabel, provs);
+      document.getElementById("filter-prov").value = filters.prov;
+    }
+
+    function updateAmphoeFilterOptions() {
+      const ampSelect = document.getElementById("filter-amp");
+      let scopedRows = allFacilities;
+
+      if (filters.prov !== "ALL") {
+        scopedRows = scopedRows.filter((f) => f.prov === filters.prov);
+      } else if (filters.region !== "ALL") {
+        scopedRows = scopedRows.filter((f) => f.region === filters.region);
+      }
+
+      const amps = [...new Set(scopedRows.map((f) => f.amp).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "th"));
+
+      if (filters.amp !== "ALL" && !amps.includes(filters.amp)) {
+        filters.amp = "ALL";
+      }
+
+      const prefix = filters.prov === "กรุงเทพมหานคร" ? "เขต" : "อำเภอ";
+      const defaultAmpLabel = filters.prov !== "ALL"
+        ? `ทุก${prefix}ใน จ.${filters.prov} (${amps.length})`
+        : filters.region !== "ALL"
+          ? `ทุกอำเภอ/เขตใน${filters.region} (${amps.length})`
+          : `ทุกอำเภอ / เขต (${amps.length})`;
+
+      ampSelect.disabled = false;
+      ampSelect.className = "w-full bg-slate-900/95 text-slate-100 text-xs py-2 px-3 rounded-xl border border-slate-700 focus:outline-none focus:border-sky-400 font-noto cursor-pointer";
+      ampSelect.innerHTML = `<option value="ALL">${escapeHtml(defaultAmpLabel)}</option>`;
+      amps.forEach((a) => {
+        const opt = document.createElement("option");
+        opt.value = a;
+        opt.textContent = filters.prov !== "ALL" ? `${prefix}${a}` : a;
+        ampSelect.appendChild(opt);
+      });
+      ampSelect.value = filters.amp;
+    }
+
+    function syncFilterSelectValues() {
+      document.getElementById("filter-region").value = filters.region;
+      document.getElementById("filter-prov").value = filters.prov;
+      document.getElementById("filter-amp").value = filters.amp;
+      document.getElementById("filter-type").value = filters.type;
+      document.getElementById("filter-aff").value = filters.aff;
+      document.getElementById("filter-status").value = filters.status;
+    }
+
+    function onFilterDropdownChange(key, value) {
+      filters[key] = value;
+      if (key === "region") {
+        filters.prov = "ALL";
+        filters.amp = "ALL";
+        updateProvinceFilterOptions();
+        updateAmphoeFilterOptions();
+      } else if (key === "prov") {
+        filters.amp = "ALL";
+        if (value !== "ALL") {
+          const matchedRow = allFacilities.find((f) => f.prov === value && f.region);
+          if (matchedRow && filters.region === "ALL") {
+            filters.region = matchedRow.region;
+            document.getElementById("filter-region").value = filters.region;
+          }
+        }
+        updateAmphoeFilterOptions();
+      }
+      syncFilterSelectValues();
+      pagination.page = 1;
+      applyFilters();
+    }
+
+    function drillToProvince(provName) {
+      const normalized = normalizeProvinceName(provName);
+      if (!normalized) return;
+      filters.prov = normalized;
+      filters.amp = "ALL";
+      const matchedRow = allFacilities.find((f) => f.prov === normalized && f.region);
+      if (matchedRow && filters.region === "ALL") {
+        filters.region = matchedRow.region;
+      }
+      updateProvinceFilterOptions();
+      updateAmphoeFilterOptions();
+      syncFilterSelectValues();
+      pagination.page = 1;
+      applyFilters();
+    }
+
+    function drillToAmphoe(ampName) {
+      const normalized = normalizeAmphoeName(ampName);
+      if (!normalized) return;
+      filters.amp = filters.amp === normalized ? "ALL" : normalized;
+      updateAmphoeFilterOptions();
+      syncFilterSelectValues();
+      pagination.page = 1;
+      applyFilters();
+    }
+
+    function handleMapBack() {
+      if (filters.amp !== "ALL") {
+        filters.amp = "ALL";
+        updateAmphoeFilterOptions();
+        syncFilterSelectValues();
+      } else if (filters.prov !== "ALL") {
+        filters.prov = "ALL";
+        filters.amp = "ALL";
+        updateProvinceFilterOptions();
+        updateAmphoeFilterOptions();
+        syncFilterSelectValues();
+      }
+      pagination.page = 1;
+      applyFilters();
+    }
+
+    function onMapMetricChange(metricKey) {
+      if (!METRIC_META[metricKey]) return;
+      mapMetric = metricKey;
+      recomputeAreaAggregations();
+      renderMap();
+      renderRankingChart();
+    }
+
+    function setRankingMode(mode) {
+      rankingMode = mode;
+      const topBtn = document.getElementById("btn-rank-top");
+      const botBtn = document.getElementById("btn-rank-bottom");
+
+      if (mode === "TOP") {
+        topBtn.className = "px-3 py-1 rounded-lg bg-blue-700 text-white font-medium transition cursor-pointer";
+        botBtn.className = "px-3 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
+      } else {
+        botBtn.className = "px-3 py-1 rounded-lg bg-blue-700 text-white font-medium transition cursor-pointer";
+        topBtn.className = "px-3 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
+      }
+      renderRankingChart();
+    }
+
+    function getRowsMatchingGlobalFilters(ignoreAmp = false) {
+      return allFacilities.filter((f) => {
+        if (filters.region !== "ALL" && f.region !== filters.region) return false;
+        if (filters.prov !== "ALL" && f.prov !== filters.prov) return false;
+        if (!ignoreAmp && filters.amp !== "ALL" && f.amp !== filters.amp) return false;
+        if (filters.type !== "ALL" && f.type !== filters.type) return false;
+        if (filters.aff !== "ALL" && f.aff !== filters.aff) return false;
+        if (filters.status !== "ALL" && f.has_service !== filters.status) return false;
+        return true;
+      });
+    }
+
+    function recomputeAreaAggregations() {
+      const isProvDrill = filters.prov !== "ALL";
+      const sourceRows = getRowsMatchingGlobalFilters(true);
+      const map = new Map();
+
+      sourceRows.forEach((f) => {
+        const key = isProvDrill ? f.amp : f.prov;
+        if (!key) return;
+        if (!map.has(key)) {
+          const prefix = isProvDrill ? (f.prov === "กรุงเทพมหานคร" ? "เขต" : "อำเภอ") : "";
+          map.set(key, {
+            name: key,
+            displayName: `${prefix}${key}`,
+            prov: f.prov,
+            target_v: 0,
+            result_v: 0,
+            target: 0,
+            result: 0,
+            ttm_staff: 0,
+            app_staff: 0,
+            staff_total: 0,
+            active_fac: 0,
+            total_fac: 0
+          });
+        }
+        const acc = map.get(key);
+        acc.target_v += f.target_v;
+        acc.result_v += f.result_v;
+        acc.target += f.target;
+        acc.result += f.result;
+        acc.ttm_staff += f.ttm_staff;
+        acc.app_staff += f.app_staff;
+        acc.staff_total += f.staff_total;
+        acc.total_fac += 1;
+        if (f.has_service === "มีการจัดบริการ") acc.active_fac += 1;
+      });
+
+      currentAreaAgg = Array.from(map.values()).map((d) => {
+        const cov_pct = d.target_v > 0 ? (d.result_v / d.target_v) * 100 : 0;
+        const active_fac_pct = d.total_fac > 0 ? (d.active_fac / d.total_fac) * 100 : 0;
+        const enriched = { ...d, cov_pct, active_fac_pct };
+        enriched.value = Number(enriched[mapMetric] ?? 0);
+        return enriched;
+      });
+
+      const sortedVals = currentAreaAgg.map((d) => d.value).sort((a, b) => a - b);
+      if (sortedVals.length >= 3) {
+        dynamicThresholds.low = sortedVals[Math.floor(sortedVals.length * 0.33)];
+        dynamicThresholds.high = sortedVals[Math.floor(sortedVals.length * 0.66)];
+      } else if (sortedVals.length > 0) {
+        dynamicThresholds.low = sortedVals[0];
+        dynamicThresholds.high = sortedVals[sortedVals.length - 1];
+      } else {
+        dynamicThresholds.low = 0;
+        dynamicThresholds.high = 0;
+      }
+    }
+
+    function applyFilters() {
+      filteredFacilities = getRowsMatchingGlobalFilters(false);
+      if (
+        selectedFacilityPin &&
+        !filteredFacilities.some((f) => f.id === selectedFacilityPin.id)
+      ) {
+        clearSelectedPin();
+      }
+      recomputeAreaAggregations();
+      updateBreadcrumbAndKPIs();
+      renderMap();
+      renderRankingChart();
+      renderTable();
+    }
+
+    function updateBreadcrumbAndKPIs() {
+      const trail = document.getElementById("breadcrumb-trail");
+      const crumbs = [];
+
+      crumbs.push(`<button type="button" onclick="resetAllFilters()" class="text-sky-300 hover:underline font-medium cursor-pointer">ทั้งประเทศ</button>`);
+      if (filters.region !== "ALL") {
+        crumbs.push(`<span class="text-slate-500">/</span><span class="text-slate-200">${escapeHtml(filters.region)}</span>`);
+      }
+      if (filters.prov !== "ALL") {
+        crumbs.push(`<span class="text-slate-500">/</span><button type="button" onclick="drillToProvince('${escapeJs(filters.prov)}')" class="text-amber-200 hover:underline font-semibold cursor-pointer">จ.${escapeHtml(filters.prov)}</button>`);
+      }
+      if (filters.amp !== "ALL") {
+        const ampPrefix = filters.prov === "กรุงเทพมหานคร" ? "เขต" : "อำเภอ";
+        crumbs.push(`<span class="text-slate-500">/</span><span class="text-sky-200 font-semibold">${ampPrefix}${escapeHtml(filters.amp)}</span>`);
+      }
+      trail.innerHTML = crumbs.join(" ");
+
+      let sumTargetV = 0;
+      let sumResultV = 0;
+      let sumTarget = 0;
+      let sumResult = 0;
+      let sumTtm = 0;
+      let sumApp = 0;
+      let activeFacCount = 0;
+      let coordFacCount = 0;
+
+      filteredFacilities.forEach((f) => {
+        sumTargetV += f.target_v;
+        sumResultV += f.result_v;
+        sumTarget += f.target;
+        sumResult += f.result;
+        sumTtm += f.ttm_staff;
+        sumApp += f.app_staff;
+        if (f.has_service === "มีการจัดบริการ") activeFacCount += 1;
+        if (f.has_coord) coordFacCount += 1;
+      });
+
+      const totalFac = filteredFacilities.length;
+      const covPct = sumTargetV > 0 ? (sumResultV / sumTargetV) * 100 : 0;
+      const staffSum = sumTtm + sumApp;
+
+      document.getElementById("scope-meta").textContent =
+        `หน่วยบริการ ${totalFac.toLocaleString("th-TH")} แห่ง (จัดบริการ ${activeFacCount.toLocaleString("th-TH")} แห่ง • มีพิกัด ${coordFacCount.toLocaleString("th-TH")} แห่ง)`;
+
+      document.getElementById("kpi-cov-pct").textContent = `${covPct.toFixed(2)}%`;
+      document.getElementById("kpi-cov-sub").textContent =
+        `result_v ${sumResultV.toLocaleString("th-TH")} / target_v ${sumTargetV.toLocaleString("th-TH")} ครั้ง`;
+
+      document.getElementById("kpi-result-v").innerHTML =
+        `${sumResultV.toLocaleString("th-TH")} <span class="text-sm font-normal text-slate-400">ครั้ง</span>`;
+      document.getElementById("kpi-result-v-sub").textContent =
+        `ผู้ป่วย IMC ที่มารับบริการแผนไทยฯ (result): ${sumResult.toLocaleString("th-TH")} ราย`;
+
+      document.getElementById("kpi-target-v").innerHTML =
+        `${sumTargetV.toLocaleString("th-TH")} <span class="text-sm font-normal text-slate-400">ครั้ง</span>`;
+      document.getElementById("kpi-target-v-sub").textContent =
+        `ผู้ป่วย IMC ทั้งหมด (target): ${sumTarget.toLocaleString("th-TH")} ราย`;
+
+      document.getElementById("kpi-active-fac").innerHTML =
+        `${activeFacCount.toLocaleString("th-TH")} <span class="text-sm font-normal text-slate-400">/ ${totalFac.toLocaleString("th-TH")} แห่ง</span>`;
+      document.getElementById("kpi-staff-sub").textContent =
+        `บุคลากรรวม ${staffSum.toLocaleString("th-TH")} คน (แผนไทย ${sumTtm.toLocaleString("th-TH")} • ประยุกต์ ${sumApp.toLocaleString("th-TH")})`;
+
+      document.getElementById("pin-count-label").textContent = coordFacCount.toLocaleString("th-TH");
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. ECHARTS THAI CHOROPLETH + SCATTER DRILL-DOWN MAP
+    // -----------------------------------------------------------------------
+    async function ensureGeoJsonLoaded() {
+      if (geoLoadAttempted && provinceGeoJson && amphoeGeoJson) return true;
+      geoLoadAttempted = true;
+      try {
+        if (!provinceGeoJson) {
+          const pRes = await fetch(PROVINCE_GEOJSON_URL);
+          if (!pRes.ok) throw new Error("Province GeoJSON HTTP " + pRes.status);
+          const pRaw = await pRes.json();
+          if (pRaw && Array.isArray(pRaw.features)) {
+            pRaw.features.forEach((f) => {
+              const props = f.properties || {};
+              const rawName = props.name || props.cha_nam || props.NAME_1 || props.PROV_NAMT || props.pro_th || "";
+              props.name = normalizeProvinceName(rawName);
+            });
+            provinceGeoJson = pRaw;
+            echarts.registerMap("Thailand", provinceGeoJson);
+          }
+        }
+
+        if (!amphoeGeoJson) {
+          const aRes = await fetch(AMPHOE_GEOJSON_URL);
+          if (!aRes.ok) throw new Error("Amphoe GeoJSON HTTP " + aRes.status);
+          amphoeGeoJson = await aRes.json();
+        }
+        return Boolean(provinceGeoJson);
+      } catch (err) {
+        console.warn("GeoJSON load error:", err);
+        return false;
+      }
+    }
+
+    function getTierColor(val) {
+      if (val > dynamicThresholds.high) return "#1e40af";
+      if (val > dynamicThresholds.low) return "#2563eb";
+      return "#7dd3fc";
+    }
+
+    function getTierLabel(val) {
+      if (val > dynamicThresholds.high) return "สูง";
+      if (val > dynamicThresholds.low) return "ปานกลาง";
+      return "น้อย";
+    }
+
+    function formatThreshold(val) {
+      return mapMetric === "cov_pct" || mapMetric === "active_fac_pct"
+        ? `${Number(val || 0).toFixed(1)}%`
+        : Math.round(Number(val || 0)).toLocaleString("th-TH");
+    }
+
+    async function renderMap() {
+      const container = document.getElementById("thai-map");
+      const emptyOverlay = document.getElementById("map-empty-overlay");
+      const emptyText = document.getElementById("map-empty-text");
+      const backBtn = document.getElementById("btn-map-back");
+      const mapTitleEl = document.getElementById("map-title");
+      const mapSubEl = document.getElementById("map-subtitle");
+
+      if (!mapChart) {
+        mapChart = echarts.init(container);
+        window.addEventListener("resize", () => {
+          if (mapChart) mapChart.resize();
+          if (rankingChart) rankingChart.resize();
+        });
+      }
+
+      const meta = METRIC_META[mapMetric];
+      const isProvDrill = filters.prov !== "ALL";
+
+      if (!isProvDrill) {
+        backBtn.classList.add("hidden");
+        mapTitleEl.innerHTML = `<i class="fa-solid fa-map-location-dot text-sky-400"></i> <span>แผนที่${escapeHtml(meta.short)} รายจังหวัด (77 จังหวัด)</span>`;
+        mapSubEl.textContent = "คลิกที่จังหวัดบนแผนที่เพื่อเจาะลึกระดับอำเภอ/เขต และกรองข้อมูลอัตโนมัติ";
+      } else {
+        backBtn.classList.remove("hidden");
+        const ampNote = filters.amp !== "ALL" ? ` • เน้น ${filters.amp}` : "";
+        mapTitleEl.innerHTML = `<i class="fa-solid fa-map-location-dot text-amber-300"></i> <span>แผนที่ระดับอำเภอ/เขต จ.${escapeHtml(filters.prov)}${escapeHtml(ampNote)}</span>`;
+        mapSubEl.textContent = "คลิกที่อำเภอ/เขตเพื่อกรองตาราง หรือกด 'กลับแผนที่ประเทศ' เพื่อดูภาพรวม 77 จังหวัด";
+      }
+
+      const geoReady = await ensureGeoJsonLoaded();
+      if (!geoReady) {
+        emptyOverlay.classList.remove("hidden");
+        emptyText.textContent = "ไม่สามารถโหลดขอบเขตแผนที่ GeoJSON ได้ในขณะนี้ (กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต)";
+        return;
+      }
+
+      let activeMapName = "Thailand";
+      let hasAmphoeFeatures = false;
+
+      if (isProvDrill && amphoeGeoJson && Array.isArray(amphoeGeoJson.features)) {
+        const matchedFeatures = amphoeGeoJson.features
+          .filter((f) => {
+            const p = f.properties || {};
+            const pName = normalizeProvinceName(p.pro_th || p.PROV_NAMT || p.NAME_1 || p.province || "");
+            return pName === filters.prov;
+          })
+          .map((f) => {
+            const cloned = JSON.parse(JSON.stringify(f));
+            const p = cloned.properties || {};
+            const aRaw = p.amp_th || p.AMP_NAMT || p.NAME_2 || p.district || p.name || "";
+            p.name = normalizeAmphoeName(aRaw);
+            cloned.properties = p;
+            return cloned;
+          });
+
+        if (matchedFeatures.length > 0) {
+          activeMapName = `Amphoe_${filters.prov}`;
+          echarts.registerMap(activeMapName, {
+            type: "FeatureCollection",
+            features: matchedFeatures
+          });
+          hasAmphoeFeatures = true;
+        }
+      }
+
+      if (!currentAreaAgg.length && !filteredFacilities.some((f) => f.has_coord)) {
+        emptyOverlay.classList.remove("hidden");
+        emptyText.textContent = "ไม่พบข้อมูลสำหรับตัวกรองที่เลือก";
+      } else {
+        emptyOverlay.classList.add("hidden");
+      }
+
+      const highlightTarget = isProvDrill ? filters.amp : "ALL";
+      const isAllHighlighted = highlightTarget === "ALL";
+
+      const choroplethData = currentAreaAgg.map((d) => {
+        const isSelected = !isAllHighlighted && d.name === highlightTarget;
+        const baseColor = getTierColor(d.value);
+
+        return {
+          name: d.name,
+          value: d.value,
+          raw: d,
+          itemStyle: isAllHighlighted
+            ? {
+                areaColor: baseColor,
+                opacity: 0.72,
+                borderColor: "rgba(226, 232, 240, 0.45)",
+                borderWidth: 0.9
+              }
+            : isSelected
+            ? {
+                areaColor: baseColor,
+                opacity: 1,
+                borderColor: "#fde68a",
+                borderWidth: 2.2,
+                shadowBlur: 18,
+                shadowColor: "rgba(251, 191, 36, 0.75)"
+              }
+            : {
+                areaColor: "rgba(30, 41, 59, 0.45)",
+                opacity: 0.42,
+                borderColor: "rgba(148, 163, 184, 0.3)",
+                borderWidth: 0.7
+              },
+          label: isSelected || (isProvDrill && currentAreaAgg.length <= 24)
+            ? {
+                show: true,
+                color: "#ffffff",
+                fontSize: isSelected ? 11 : 10,
+                fontWeight: isSelected ? "bold" : "normal",
+                textBorderColor: "#090d16",
+                textBorderWidth: 2.5
+              }
+            : { show: false }
+        };
+      });
+
+      const showPins = document.getElementById("toggle-pins").checked;
+      const scatterData = showPins
+        ? filteredFacilities
+            .filter((f) => f.lat !== null && f.lng !== null)
+            .map((f) => {
+              const isPinnedSelected = selectedFacilityPin && selectedFacilityPin.id === f.id;
+              return {
+                name: f.name,
+                value: [f.lng, f.lat, f.result_v],
+                facility: f,
+                itemStyle: {
+                  color: isPinnedSelected
+                    ? "#fde047"
+                    : f.has_service === "มีการจัดบริการ"
+                    ? "#fbbf24"
+                    : "#94a3b8",
+                  borderColor: isPinnedSelected ? "#ffffff" : "#0f172a",
+                  borderWidth: isPinnedSelected ? 2.2 : 1.2,
+                  shadowBlur: isPinnedSelected ? 14 : 0,
+                  shadowColor: isPinnedSelected ? "rgba(253, 224, 71, 0.85)" : "transparent",
+                  opacity: 0.95
+                }
+              };
+            })
+        : [];
+
+      const seriesList = [
+        {
+          name: meta.short,
+          type: "map",
+          map: activeMapName,
+          roam: true,
+          zoom: isProvDrill ? 1.08 : 1.22,
+          selectedMode: false,
+          itemStyle: {
+            areaColor: "rgba(30, 41, 59, 0.4)",
+            borderColor: "rgba(226, 232, 240, 0.38)",
+            borderWidth: 0.85
+          },
+          emphasis: {
+            label: {
+              show: true,
+              color: "#ffffff",
+              fontSize: 12,
+              fontWeight: "bold",
+              textBorderColor: "#090d16",
+              textBorderWidth: 2.5
+            },
+            itemStyle: {
+              opacity: 0.96,
+              borderColor: "#ffffff",
+              borderWidth: 1.6,
+              shadowBlur: 14,
+              shadowColor: "rgba(125, 211, 252, 0.75)"
+            }
+          },
+          data: choroplethData
+        }
+      ];
+
+      if (showPins && scatterData.length > 0) {
+        seriesList.push({
+          name: "จุดพิกัดหน่วยบริการ",
+          type: "scatter",
+          coordinateSystem: "geo",
+          symbolSize: (val) => {
+            const v = Number(val[2] || 0);
+            if (v >= 300) return 11;
+            if (v >= 100) return 8.5;
+            return 6.5;
+          },
+          zlevel: 4,
+          data: scatterData
+        });
+      }
+
+      const lowLabel = formatThreshold(dynamicThresholds.low);
+      const highLabel = formatThreshold(dynamicThresholds.high);
+
+      const option = {
+        geo: {
+          map: activeMapName,
+          roam: true,
+          zoom: isProvDrill ? 1.08 : 1.22,
+          silent: true,
+          itemStyle: {
+            areaColor: "transparent",
+            borderColor: "transparent"
+          }
+        },
+        tooltip: {
+          trigger: "item",
+          confine: true,
+          backgroundColor: "rgba(9, 13, 22, 0.96)",
+          borderColor: "#60a5fa",
+          borderWidth: 1.5,
+          textStyle: { color: "#f8fafc", fontFamily: "Prompt" },
+          formatter: function (params) {
+            if (params.seriesType === "scatter" && params.data && params.data.facility) {
+              const f = params.data.facility;
+              const gmapsUrl = buildGoogleMapsUrl(f.lat, f.lng);
+              return `
+                <div style="font-weight:bold; color:#fde68a; font-size:13px; margin-bottom:2px;">${escapeHtml(f.name)} (${escapeHtml(f.hospcode)})</div>
+                <div style="font-size:11px; color:#cbd5e1; font-family:'Noto Sans Thai'; margin-bottom:5px;">
+                  ${escapeHtml(f.amp ? (f.prov === "กรุงเทพมหานคร" ? "เขต" : "อำเภอ") + f.amp : "-")} • จ.${escapeHtml(f.prov)} • ${escapeHtml(f.aff)}
+                </div>
+                <div style="font-size:12px; font-family:'Noto Sans Thai'; line-height:1.5;">
+                  <b>สถานะการจัดบริการ (คอลัมน์ R):</b> <span style="color:#7dd3fc; font-weight:bold;">${escapeHtml(f.has_service)}</span><br/>
+                  <b>result_v (ครั้งรับบริการแผนไทยฯ):</b> <span style="color:#fde68a; font-weight:bold;">${f.result_v.toLocaleString("th-TH")}</span> ครั้ง<br/>
+                  <b>target_v (ครั้งผู้ป่วย IMC ทั้งหมด):</b> <span style="color:#93c5fd; font-weight:bold;">${f.target_v.toLocaleString("th-TH")}</span> ครั้ง<br/>
+                  <b>ร้อยละความครอบคลุมครั้ง:</b> <span style="color:#7dd3fc; font-weight:bold;">${f.cov_pct.toFixed(2)}%</span><br/>
+                  <span style="color:#94a3b8;">ผู้ป่วยราย (result / target): ${f.result.toLocaleString("th-TH")} / ${f.target.toLocaleString("th-TH")} ราย • บุคลากร ${f.staff_total} คน</span><br/>
+                  <span style="color:#cbd5e1;">พิกัด: ${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}</span><br/>
+                  <span style="color:#fde68a; font-size:11px;">คลิกจุดหมุดเพื่อเปิดการ์ดลิงก์ Google Maps (${escapeHtml(gmapsUrl)})</span>
+                </div>
+              `;
+            }
+
+            if (params.data && params.data.raw) {
+              const d = params.data.raw;
+              const tier = getTierLabel(d.value);
+              return `
+                <div style="font-weight:bold; color:#7dd3fc; font-size:14px; margin-bottom:4px;">${escapeHtml(d.displayName)}</div>
+                <div style="font-size:12px; font-family:'Noto Sans Thai'; line-height:1.55;">
+                  ${escapeHtml(meta.short)}: <b style="color:#fde68a;">${escapeHtml(meta.format(d.value))}</b> (${escapeHtml(tier)})<br/>
+                  <b>result_v (ครั้งรับบริการแผนไทยฯ):</b> <b>${d.result_v.toLocaleString("th-TH")}</b> ครั้ง<br/>
+                  <b>target_v (ครั้งผู้ป่วย IMC ทั้งหมด):</b> <b>${d.target_v.toLocaleString("th-TH")}</b> ครั้ง<br/>
+                  <b>ร้อยละความครอบคลุมครั้ง:</b> <b style="color:#7dd3fc;">${d.cov_pct.toFixed(2)}%</b><br/>
+                  <span style="color:#94a3b8;">ผู้ป่วยราย (result / target): ${d.result.toLocaleString("th-TH")} / ${d.target.toLocaleString("th-TH")} ราย</span><br/>
+                  <span style="color:#cbd5e1;">หน่วยจัดบริการ (คอลัมน์ R): <b>${d.active_fac}</b> / ${d.total_fac} แห่ง • บุคลากร <b>${d.staff_total}</b> คน</span>
+                </div>
+              `;
+            }
+
+            return `<div style="font-size:12px;">${escapeHtml(params.name || "")}</div>`;
+          }
+        },
+        visualMap: {
+          type: "piecewise",
+          pieces: [
+            { max: dynamicThresholds.low, color: "#7dd3fc", label: `น้อย (≤ ${lowLabel})` },
+            { min: dynamicThresholds.low + 0.0001, max: dynamicThresholds.high, color: "#2563eb", label: `ปานกลาง (${lowLabel}–${highLabel})` },
+            { min: dynamicThresholds.high + 0.0001, color: "#1e40af", label: `สูง (> ${highLabel})` }
+          ],
+          textStyle: { color: "#cbd5e1", fontFamily: "Noto Sans Thai", fontSize: 11 },
+          backgroundColor: "rgba(15, 23, 42, 0.82)",
+          borderColor: "rgba(148, 163, 184, 0.22)",
+          borderWidth: 1,
+          padding: 8,
+          bottom: 12,
+          left: 12,
+          itemWidth: 14,
+          itemHeight: 11
+        },
+        series: seriesList
+      };
+
+      mapChart.clear();
+      mapChart.setOption(option, true);
+
+      mapChart.off("click");
+      mapChart.on("click", function (params) {
+        if (!params) return;
+        if (params.seriesType === "scatter" && params.data && params.data.facility) {
+          const fac = params.data.facility;
+          selectFacilityPin(fac);
+          document.getElementById("table-search").value = fac.hospcode;
+          filters.search = fac.hospcode;
+          document.getElementById("btn-clear-search").classList.remove("hidden");
+          pagination.page = 1;
+          renderTable();
+          renderMap();
+          return;
+        }
+
+        if (!params.name) return;
+        if (!isProvDrill || !hasAmphoeFeatures) {
+          drillToProvince(params.name);
+        } else {
+          drillToAmphoe(params.name);
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. TOP / BOTTOM RANKING BAR CHART
+    // -----------------------------------------------------------------------
+    function renderRankingChart() {
+      const container = document.getElementById("ranking-chart");
+      if (!rankingChart) {
+        rankingChart = echarts.init(container);
+      }
+
+      const meta = METRIC_META[mapMetric];
+      const isProvDrill = filters.prov !== "ALL";
+      const areaScopeLabel = isProvDrill ? `อำเภอ/เขต ใน จ.${filters.prov}` : "จังหวัด (77 จังหวัด)";
+      const modeText = rankingMode === "TOP" ? "สูงสุด 10 อันดับ" : "ต่ำสุด 10 อันดับ";
+
+      document.getElementById("ranking-title").innerHTML =
+        `<i class="fa-solid fa-ranking-star text-amber-300"></i> <span>${modeText} — ${escapeHtml(meta.short)} (${escapeHtml(areaScopeLabel)})</span>`;
+      document.getElementById("ranking-subtitle").textContent =
+        isProvDrill
+          ? "คลิกที่แท่งกราฟเพื่อกรองอำเภอ/เขตในตาราง"
+          : "คลิกที่แท่งกราฟเพื่อเจาะลึกแผนที่และข้อมูลระดับอำเภอของจังหวัดนั้น";
+
+      const sorted = [...currentAreaAgg].sort((a, b) =>
+        rankingMode === "TOP" ? b.value - a.value : a.value - b.value
+      );
+      const topTen = sorted.slice(0, 10).reverse();
+
+      const option = {
+        grid: {
+          left: 12,
+          right: 68,
+          top: 12,
+          bottom: 16,
+          containLabel: true
+        },
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "shadow" },
+          confine: true,
+          backgroundColor: "rgba(9, 13, 22, 0.96)",
+          borderColor: "#60a5fa",
+          borderWidth: 1,
+          textStyle: { color: "#f8fafc", fontFamily: "Noto Sans Thai", fontSize: 12 },
+          formatter: function (params) {
+            const p = params && params[0];
+            if (!p) return "";
+            const item = topTen[p.dataIndex];
+            if (!item) return "";
+            return `
+              <div style="font-weight:bold; color:#7dd3fc; margin-bottom:3px;">${escapeHtml(item.displayName)}</div>
+              <div>${escapeHtml(meta.short)}: <b style="color:#fde68a;">${escapeHtml(meta.format(item.value))}</b></div>
+              <div>result_v: <b>${item.result_v.toLocaleString("th-TH")}</b> / target_v: <b>${item.target_v.toLocaleString("th-TH")}</b> ครั้ง (${item.cov_pct.toFixed(2)}%)</div>
+              <div style="color:#94a3b8;">หน่วยจัดบริการ (คอลัมน์ R): ${item.active_fac.toLocaleString("th-TH")} / ${item.total_fac.toLocaleString("th-TH")} แห่ง</div>
+            `;
+          }
+        },
+        xAxis: {
+          type: "value",
+          splitLine: { lineStyle: { color: "rgba(148, 163, 184, 0.12)" } },
+          axisLabel: {
+            color: "#94a3b8",
+            fontSize: 10,
+            fontFamily: "Prompt",
+            formatter: (v) => (mapMetric === "cov_pct" || mapMetric === "active_fac_pct" ? `${v}%` : Number(v).toLocaleString("th-TH"))
+          }
+        },
+        yAxis: {
+          type: "category",
+          data: topTen.map((d) => d.displayName),
+          axisLine: { lineStyle: { color: "rgba(148, 163, 184, 0.25)" } },
+          axisLabel: { color: "#e2e8f0", fontSize: 11, fontFamily: "Noto Sans Thai" }
+        },
+        series: [
+          {
+            type: "bar",
+            barMaxWidth: 18,
+            data: topTen.map((d) => ({
+              value: Number(d.value.toFixed(2)),
+              raw: d,
+              itemStyle: {
+                borderRadius: [0, 6, 6, 0],
+                color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                  { offset: 0, color: "#2563eb" },
+                  { offset: 1, color: rankingMode === "TOP" ? "#38bdf8" : "#fbbf24" }
+                ])
+              }
+            })),
+            label: {
+              show: true,
+              position: "right",
+              color: "#f8fafc",
+              fontSize: 10,
+              fontFamily: "Prompt",
+              formatter: (p) => {
+                const raw = p.data && p.data.raw;
+                return raw ? meta.format(raw.value) : "";
+              }
+            }
+          }
+        ]
+      };
+
+      rankingChart.clear();
+      rankingChart.setOption(option, true);
+
+      rankingChart.off("click");
+      rankingChart.on("click", function (params) {
+        const raw = params && params.data && params.data.raw;
+        if (!raw) return;
+        if (!isProvDrill) {
+          drillToProvince(raw.name);
+        } else {
+          drillToAmphoe(raw.name);
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. SEARCHABLE, SORTABLE, PAGINATED TABLE & EXCEL EXPORT
+    // -----------------------------------------------------------------------
+    function onTableSearch(val) {
+      filters.search = String(val || "").trim();
+      const clearBtn = document.getElementById("btn-clear-search");
+      if (filters.search) clearBtn.classList.remove("hidden");
+      else clearBtn.classList.add("hidden");
+      pagination.page = 1;
+      renderTable();
+    }
+
+    function clearTableSearch() {
+      document.getElementById("table-search").value = "";
+      filters.search = "";
+      document.getElementById("btn-clear-search").classList.add("hidden");
+      pagination.page = 1;
+      renderTable();
+    }
+
+    function onPageSizeChange(val) {
+      pagination.pageSize = Math.max(5, Number(val) || 15);
+      pagination.page = 1;
+      renderTable();
+    }
+
+    function sortTable(key) {
+      if (tableSort.key === key) {
+        tableSort.asc = !tableSort.asc;
+      } else {
+        tableSort.key = key;
+        tableSort.asc = key === "hospcode" || key === "name" || key === "has_service";
+      }
+      renderTable();
+    }
+
+    function getSearchedAndSortedFacilities() {
+      const q = filters.search.toLowerCase();
+      let list = filteredFacilities;
+
+      if (q) {
+        list = list.filter((f) =>
+          f.hospcode.toLowerCase().includes(q) ||
+          f.name.toLowerCase().includes(q) ||
+          f.prov.toLowerCase().includes(q) ||
+          f.amp.toLowerCase().includes(q) ||
+          f.aff.toLowerCase().includes(q) ||
+          f.type.toLowerCase().includes(q) ||
+          f.has_service.toLowerCase().includes(q)
+        );
+      }
+
+      const { key, asc } = tableSort;
+      return [...list].sort((a, b) => {
+        const va = a[key];
+        const vb = b[key];
+        if (typeof va === "string" || typeof vb === "string") {
+          const cmp = String(va || "").localeCompare(String(vb || ""), "th");
+          return asc ? cmp : -cmp;
+        }
+        return asc ? Number(va || 0) - Number(vb || 0) : Number(vb || 0) - Number(va || 0);
+      });
+    }
+
+    function renderTable() {
+      const rows = getSearchedAndSortedFacilities();
+      const totalRows = rows.length;
+      const totalPages = Math.max(1, Math.ceil(totalRows / pagination.pageSize));
+      if (pagination.page > totalPages) pagination.page = totalPages;
+
+      const startIdx = (pagination.page - 1) * pagination.pageSize;
+      const pageRows = rows.slice(startIdx, startIdx + pagination.pageSize);
+
+      document.getElementById("table-count-info").textContent =
+        `พบ ${totalRows.toLocaleString("th-TH")} หน่วยบริการ (แสดง ${pageRows.length ? startIdx + 1 : 0}–${Math.min(startIdx + pageRows.length, totalRows)})`;
+
+      const tbody = document.getElementById("facility-table-body");
+      if (!pageRows.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 px-4 text-center text-slate-400">
+              <i class="fa-solid fa-folder-open text-xl text-slate-600 mb-2 block"></i>
+              ไม่พบข้อมูลหน่วยบริการตามเงื่อนไขหรือคำค้นหาที่ระบุ
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = pageRows.map((f) => {
+          const isActive = f.has_service === "มีการจัดบริการ";
+          const badgeCls = isActive
+            ? "bg-sky-500/15 text-sky-200 border-sky-400/35"
+            : "bg-slate-800 text-slate-400 border-slate-700";
+
+          const ampText = f.amp ? `${f.prov === "กรุงเทพมหานคร" ? "เขต" : "อ."}${f.amp}` : "-";
+          const hasValidCoord = f.has_coord && f.lat !== null && f.lng !== null;
+          const gmapsUrl = hasValidCoord ? buildGoogleMapsUrl(f.lat, f.lng) : "";
+          const coordBadge = hasValidCoord
+            ? `<button type="button" onclick="focusFacilityPinById('${escapeJs(f.id)}')" class="text-[10px] text-amber-200 hover:text-amber-100 ml-1 cursor-pointer" title="โฟกัสจุดพิกัดบนแผนที่ (${f.lat.toFixed(4)}, ${f.lng.toFixed(4)})"><i class="fa-solid fa-location-dot"></i></button>`
+            : "";
+
+          const gmapsCellHtml = hasValidCoord
+            ? `<a
+                href="${escapeHtml(gmapsUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="เปิดพิกัด ${f.lat.toFixed(5)}, ${f.lng.toFixed(5)} ใน Google Maps"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-300/35 text-[11px] font-medium transition whitespace-nowrap"
+              >
+                <i class="fa-solid fa-map-location-dot text-amber-300"></i>
+                <span>Maps</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-80"></i>
+              </a>`
+            : `<span class="text-slate-500 text-xs" title="ไม่มีข้อมูลพิกัด">-</span>`;
+
+          return `
+            <tr class="hover:bg-slate-800/70 transition-colors">
+              <td class="py-2.5 px-2.5 font-mono text-sky-300 tabular-nums whitespace-nowrap">${escapeHtml(f.hospcode)}</td>
+              <td class="py-2.5 px-2.5">
+                <div class="font-medium text-white leading-snug">${escapeHtml(f.name)}${coordBadge}</div>
+                <div class="text-[11px] text-slate-400 leading-tight mt-0.5">
+                  ${escapeHtml(ampText)} • จ.${escapeHtml(f.prov)}
+                </div>
+                <div class="text-[10px] text-slate-500 tabular-nums mt-0.5">
+                  ผู้ป่วยราย: ${f.result.toLocaleString("th-TH")}/${f.target.toLocaleString("th-TH")} ราย • บุคลากร ${f.staff_total} คน
+                </div>
+              </td>
+              <td class="py-2.5 px-2.5 text-right font-prompt font-semibold text-amber-200 tabular-nums whitespace-nowrap">
+                ${f.result_v.toLocaleString("th-TH")}
+              </td>
+              <td class="py-2.5 px-2.5 text-right font-prompt text-slate-200 tabular-nums whitespace-nowrap">
+                ${f.target_v.toLocaleString("th-TH")}
+              </td>
+              <td class="py-2.5 px-2.5 text-right font-prompt font-semibold text-sky-300 tabular-nums whitespace-nowrap">
+                ${f.cov_pct.toFixed(1)}%
+              </td>
+              <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                <span class="inline-block text-[10px] px-2 py-0.5 rounded-full border ${badgeCls}" title="ค่าดิบคอลัมน์ R: ${escapeHtml(f.col_r_raw || f.has_service)}">
+                  ${escapeHtml(f.has_service)}
+                </span>
+              </td>
+              <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                ${gmapsCellHtml}
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("pagination-summary").textContent =
+        `หน้า ${pagination.page} / ${totalPages} (${totalRows.toLocaleString("th-TH")} รายการ)`;
+      document.getElementById("btn-prev-page").disabled = pagination.page <= 1;
+      document.getElementById("btn-next-page").disabled = pagination.page >= totalPages;
+    }
+
+    function changePage(delta) {
+      const totalRows = getSearchedAndSortedFacilities().length;
+      const totalPages = Math.max(1, Math.ceil(totalRows / pagination.pageSize));
+      const nextPage = Math.min(totalPages, Math.max(1, pagination.page + delta));
+      if (nextPage !== pagination.page) {
+        pagination.page = nextPage;
+        renderTable();
+      }
+    }
+
+    function exportFilteredToExcel() {
+      const rows = getSearchedAndSortedFacilities();
+      if (!rows.length) {
+        showAlert("warn", "ไม่มีข้อมูลสำหรับส่งออกในขอบเขตตัวกรองปัจจุบัน");
+        return;
+      }
+
+      const exportData = rows.map((f) => ({
+        hospcode: f.hospcode,
+        b_year: f.b_year,
+        "ชื่อหน่วยบริการ": f.name,
+        "เขตบริการ": f.region,
+        "จังหวัด": f.prov,
+        "อำเภอ/เขต": f.amp,
+        "ตำบล/แขวง": f.tambon,
+        "ประเภทองค์กร": f.orgType,
+        "ประเภทหน่วยบริการสุขภาพ": f.type,
+        "สังกัด": f.aff,
+        target_v: f.target_v,
+        result_v: f.result_v,
+        "ร้อยละความครอบคลุมครั้ง (result_v/target_v)": Number(f.cov_pct.toFixed(2)),
+        target: f.target,
+        result: f.result,
+        "แพทย์แผนไทย": f.ttm_staff,
+        "แพทย์แผนไทยประยุกต์": f.app_staff,
+        "รวมบุคลากร": f.staff_total,
+        "มีการจัดบริการ": f.has_service,
+        "พิกัด": f.lat !== null && f.lng !== null ? `${f.lat}, ${f.lng}` : ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(exportData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "IMC-2569");
+      XLSX.writeFile(wb, `IMC-2569_filtered_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. INITIALIZATION ON WINDOW LOAD
+    // -----------------------------------------------------------------------
+
+// โหมดผู้ดูแลระบบ: เปิดด้วยลิงก์ที่ลงท้ายด้วย #admin (เช่น dashboard.html#admin)
+    function isAdminMode() {
+      return location.hash.toLowerCase() === "#admin";
+    }
+    function applyAdminVisibility() {
+      document.querySelectorAll(".admin-only").forEach((el) => {
+        el.classList.toggle("hidden", !isAdminMode());
+      });
+    }
+
+ window.addEventListener("hashchange", applyAdminVisibility);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      allFacilities = mergeFacilitiesAndCoordinates(SAMPLE_MAIN_ROWS, SAMPLE_COORD_ROWS);
+      isSampleData = true;
+      populateFilterOptions();
+      applyFilters();
+      fetchGoogleSheetData(false);
+    });
+  </script>
+</body>
+</html>
